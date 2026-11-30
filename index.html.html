@@ -1,0 +1,2319 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Well Completion Log" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Well Completion & Drill Log</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#172033',
+              925: '#0b1120',
+              950: '#070b14',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      background-color: #090e1a;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      overscroll-behavior-y: contain;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    .btn-tactile:active {
+      transform: scale(0.97);
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    .safe-bottom {
+      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    }
+    .safe-top {
+      padding-top: max(0.75rem, env(safe-area-inset-top));
+    }
+
+    /* Clean Print / Save-to-PDF Styling for iOS Safari & Desktop */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      header, main, #form-modal, #confirm-modal, #toast-container, .no-print {
+        display: none !important;
+      }
+      #detail-modal {
+        position: static !important;
+        display: block !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        overflow: visible !important;
+      }
+      #detail-content {
+        overflow: visible !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+      }
+      .print-card {
+        background: #ffffff !important;
+        border: 1.5px solid #cbd5e1 !important;
+        color: #0f172a !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+      }
+      .print-subcard {
+        background: #f8fafc !important;
+        border: 1px solid #cbd5e1 !important;
+        color: #0f172a !important;
+      }
+      .print-text-dark {
+        color: #0f172a !important;
+      }
+      .print-text-muted {
+        color: #475569 !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-amber-500 selection:text-slate-950">
+
+  <!-- Non-Blocking Toast Banner -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Custom Confirmation Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border-2 border-slate-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+          </svg>
+        </div>
+        <h3 id="confirm-title" class="text-lg font-bold text-white">Confirm Action</h3>
+      </div>
+      <p id="confirm-message" class="text-sm text-slate-300 leading-relaxed mb-5">Are you sure?</p>
+      <div class="grid grid-cols-2 gap-3">
+        <button id="confirm-cancel-btn" type="button" class="btn-tactile min-h-[48px] py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm border border-slate-600">
+          Cancel
+        </button>
+        <button id="confirm-ok-btn" type="button" class="btn-tactile min-h-[48px] py-3 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm shadow-lg">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Sticky Field Header -->
+  <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b-2 border-slate-800 safe-top shadow-lg">
+    <div class="max-w-3xl mx-auto px-4 py-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <!-- Drill Bit / Rig SVG Emblem -->
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 shadow-md shadow-amber-500/20 shrink-0">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2v15" />
+              <path d="M8 6h8" />
+              <path d="M9 10h6" />
+              <path d="M10 14h4" />
+              <path d="M12 22l-3-5h6l-3 5z" fill="currentColor" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-white leading-tight truncate">Well Completion & Drill Log</h1>
+            <p class="text-xs text-slate-400 mt-0.5 font-medium truncate">Field Rig Log & Completion Report Builder</p>
+          </div>
+        </div>
+
+        <!-- Primary Action: + New Well Log -->
+        <button id="open-new-log-btn" type="button" class="btn-tactile min-h-[48px] flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm px-4 py-3 rounded-xl shadow-lg shadow-amber-500/20 transition shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+          <span>New Well Log</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 pt-4 pb-28 space-y-5">
+
+    <!-- 1. Operational Summary Dashboard -->
+    <section aria-label="Operational Summary" class="bg-slate-900 border-2 border-slate-800 rounded-2xl p-4 shadow-xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5" />
+          </svg>
+          Rig & Reporting Summary
+        </h2>
+        <span class="text-[11px] font-mono text-slate-400">Offline Ready</span>
+      </div>
+
+      <!-- 4 Operational Stat Tiles -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] font-semibold text-slate-400 uppercase">Total Wells</div>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span id="stat-total-wells" class="text-2xl font-extrabold font-mono text-white">0</span>
+            <span class="text-xs font-mono text-slate-500">logged</span>
+          </div>
+        </div>
+
+        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] font-semibold text-slate-400 uppercase">Total Footage</div>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span id="stat-total-footage" class="text-2xl font-extrabold font-mono text-sky-400">0</span>
+            <span class="text-xs font-mono text-slate-500">ft</span>
+          </div>
+        </div>
+
+        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] font-semibold text-slate-400 uppercase">Avg Well Depth</div>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span id="stat-avg-depth" class="text-2xl font-extrabold font-mono text-emerald-400">0</span>
+            <span class="text-xs font-mono text-slate-500">ft</span>
+          </div>
+        </div>
+
+        <div class="bg-slate-950/90 border border-amber-500/30 rounded-xl p-3">
+          <div class="text-[11px] font-semibold text-amber-300/90 uppercase">Pending Filing</div>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span id="stat-pending-reports" class="text-2xl font-extrabold font-mono text-amber-400">0</span>
+            <span class="text-xs font-mono text-slate-400">reports</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Export & Backup Controls -->
+      <div class="mt-3.5 pt-3.5 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <button id="export-csv-btn" type="button" class="btn-tactile min-h-[48px] flex items-center justify-center gap-2 py-3 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 font-bold text-xs transition">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          <span>Export All (CSV)</span>
+        </button>
+
+        <button id="backup-json-btn" type="button" class="btn-tactile min-h-[48px] flex items-center justify-center gap-2 py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs transition">
+          <svg class="w-4 h-4 shrink-0 text-amber-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375" />
+          </svg>
+          <span>Backup JSON</span>
+        </button>
+
+        <label for="restore-json-input" class="btn-tactile min-h-[48px] cursor-pointer flex items-center justify-center gap-2 py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs transition">
+          <svg class="w-4 h-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+          </svg>
+          <span>Restore JSON</span>
+          <input id="restore-json-input" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+      </div>
+    </section>
+
+    <!-- 2. Search & Status Filtering -->
+    <section aria-label="Search and Filters" class="space-y-2.5">
+      <div class="relative">
+        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+          </svg>
+        </div>
+        <input
+          id="search-input"
+          type="search"
+          placeholder="Search owner, address, county, permit #, parcel, tag #..."
+          class="w-full min-h-[50px] pl-11 pr-10 py-3.5 bg-slate-900 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-base text-white placeholder-slate-500 outline-none transition"
+        />
+        <button id="clear-search-btn" type="button" class="hidden absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Filter Pills -->
+      <div id="filter-pills" class="flex items-center gap-2 overflow-x-auto pb-1">
+        <button type="button" data-filter="ALL" class="filter-pill btn-tactile min-h-[44px] shrink-0 px-4 py-2.5 rounded-xl text-xs font-extrabold border-2 transition bg-amber-500 text-slate-950 border-amber-500">
+          All Wells
+        </button>
+        <button type="button" data-filter="STATUS:Report Pending" class="filter-pill btn-tactile min-h-[44px] shrink-0 px-4 py-2.5 rounded-xl text-xs font-bold border-2 transition bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700">
+          Report Pending
+        </button>
+        <button type="button" data-filter="STATUS:Report Filed" class="filter-pill btn-tactile min-h-[44px] shrink-0 px-4 py-2.5 rounded-xl text-xs font-bold border-2 transition bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700">
+          Report Filed
+        </button>
+        <button type="button" data-filter="WORK:New Well" class="filter-pill btn-tactile min-h-[44px] shrink-0 px-4 py-2.5 rounded-xl text-xs font-bold border-2 transition bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700">
+          New Well
+        </button>
+        <button type="button" data-filter="WORK:Repair / Deepening" class="filter-pill btn-tactile min-h-[44px] shrink-0 px-4 py-2.5 rounded-xl text-xs font-bold border-2 transition bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700">
+          Repair / Deepening
+        </button>
+        <button type="button" data-filter="WORK:Abandonment / Plugging" class="filter-pill btn-tactile min-h-[44px] shrink-0 px-4 py-2.5 rounded-xl text-xs font-bold border-2 transition bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700">
+          Abandonment / Plugging
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. Logged Wells Feed -->
+    <section aria-label="Logged Wells List" class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-400">Well Records</h2>
+        <span id="visible-count-label" class="text-xs font-mono text-slate-400">Showing 0 logs</span>
+      </div>
+      <div id="logs-list-container" class="space-y-3">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- Offline / iOS Home Screen Tip -->
+    <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 text-xs text-slate-400 flex items-start gap-3">
+      <div class="p-2 rounded-lg bg-sky-500/10 text-sky-400 shrink-0">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
+        </svg>
+      </div>
+      <div>
+        <p class="font-bold text-slate-200">Offline Field Storage • Home Screen Ready</p>
+        <p class="mt-0.5 leading-relaxed">All drill logs save locally on this device (`well_completion_drill_logs_v1`) with zero cell signal required. Tap Safari's <span class="text-sky-300 font-semibold">Share</span> icon and choose <span class="text-amber-300 font-semibold">"Add to Home Screen"</span> for full-screen rig access. Use <span class="text-slate-200 font-semibold">Backup JSON</span> periodically to save a copy to iCloud Drive.</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: COMPREHENSIVE 7-SECTION COMPLETION REPORT FORM               -->
+  <!-- ===================================================================== -->
+  <div id="form-modal" class="fixed inset-0 z-50 hidden bg-slate-950 flex-col overflow-hidden">
+    <!-- Sticky Form Header -->
+    <div class="bg-slate-900 border-b-2 border-slate-800 px-4 py-3 safe-top flex items-center justify-between shrink-0">
+      <button id="close-form-btn" type="button" class="btn-tactile min-h-[48px] flex items-center gap-1.5 py-2.5 px-3.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-sm border border-slate-700">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+        <span>Cancel</span>
+      </button>
+      <h2 id="form-modal-title" class="text-base sm:text-lg font-extrabold text-white">New Well Log</h2>
+      <button id="header-save-btn" type="button" class="btn-tactile min-h-[48px] py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow-md">
+        Save Log
+      </button>
+    </div>
+
+    <!-- Scrollable Form Body -->
+    <form id="drill-log-form" class="flex-1 overflow-y-auto px-4 py-5 space-y-5 max-w-3xl w-full mx-auto pb-32">
+      <input type="hidden" id="entry-id" />
+
+      <!-- =============================================================== -->
+      <!-- SECTION 1: Permit, Location & Owner Identification              -->
+      <!-- =============================================================== -->
+      <details open class="group bg-slate-900 border-2 border-slate-800 rounded-2xl overflow-hidden">
+        <summary class="list-none cursor-pointer p-4 flex items-center justify-between bg-slate-900 hover:bg-slate-850 select-none">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-400 font-mono font-extrabold text-xs flex items-center justify-center">1</span>
+            <h3 class="font-extrabold text-sm uppercase tracking-wider text-amber-400">Permit, Location & Owner ID</h3>
+          </div>
+          <svg class="w-5 h-5 text-slate-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+          </svg>
+        </summary>
+
+        <div class="p-4 pt-2 border-t border-slate-800 space-y-4">
+          <!-- Report Filing Status Toggle + Filing Date -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Completion Report Status</label>
+              <div class="grid grid-cols-2 gap-2" id="report-status-group">
+                <button type="button" data-status="Report Pending" class="status-toggle-btn btn-tactile min-h-[48px] py-3 px-3 rounded-xl border-2 font-extrabold text-xs text-center transition bg-amber-500/20 border-amber-500 text-amber-300">
+                  Report Pending
+                </button>
+                <button type="button" data-status="Report Filed" class="status-toggle-btn btn-tactile min-h-[48px] py-3 px-3 rounded-xl border-2 font-bold text-xs text-center transition bg-slate-950 border-slate-800 text-slate-300">
+                  Report Filed
+                </button>
+              </div>
+              <input type="hidden" id="field-report-status" value="Report Pending" />
+            </div>
+
+            <div>
+              <label for="field-filing-date" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Report Filing Date</label>
+              <input id="field-filing-date" type="date" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-base font-mono text-white outline-none" />
+            </div>
+          </div>
+
+          <!-- Work Type, Well Use, Drilling Method -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div>
+              <label for="field-work-type" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Work Type *</label>
+              <select id="field-work-type" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-sm font-semibold text-white outline-none">
+                <option value="New Well">New Well</option>
+                <option value="Repair / Deepening">Repair / Deepening</option>
+                <option value="Replacement">Replacement</option>
+                <option value="Abandonment / Plugging">Abandonment / Plugging</option>
+              </select>
+            </div>
+            <div>
+              <label for="field-well-use" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Well Use *</label>
+              <select id="field-well-use" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-sm font-semibold text-white outline-none">
+                <option value="Domestic / Potable">Domestic / Potable</option>
+                <option value="Irrigation / Agricultural">Irrigation / Agricultural</option>
+                <option value="Public Supply">Public Supply</option>
+                <option value="Commercial / Industrial">Commercial / Industrial</option>
+                <option value="Monitor / Test">Monitor / Test</option>
+                <option value="Geothermal / Closed Loop">Geothermal / Closed Loop</option>
+              </select>
+            </div>
+            <div>
+              <label for="field-drilling-method" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Drilling Method</label>
+              <select id="field-drilling-method" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-sm font-semibold text-white outline-none">
+                <option value="Mud Rotary">Mud Rotary</option>
+                <option value="Air Rotary">Air Rotary</option>
+                <option value="Cable Tool">Cable Tool</option>
+                <option value="Auger / Hollow Stem">Auger / Hollow Stem</option>
+                <option value="Jetting / Driven">Jetting / Driven</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Permit #, Well Tag #, Start Date, Completion Date -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="field-permit" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Permit Number</label>
+              <input id="field-permit" type="text" placeholder="e.g. NWFWMD-2026-04182" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-base font-mono text-white placeholder-slate-600 outline-none" />
+            </div>
+            <div>
+              <label for="field-well-tag" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Well Tag / ID #</label>
+              <input id="field-well-tag" type="text" placeholder="e.g. FL-TAG-88412" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-base font-mono text-white placeholder-slate-600 outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="field-start-date" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Drilling Start Date</label>
+              <input id="field-start-date" type="date" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-base font-mono text-white outline-none" />
+            </div>
+            <div>
+              <label for="field-date" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Completion Date *</label>
+              <input id="field-date" type="date" required class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-base font-mono text-white outline-none" />
+            </div>
+          </div>
+
+          <!-- Owner Name & Contact -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="field-owner" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Property Owner Name *</label>
+              <input id="field-owner" type="text" required placeholder="e.g. Mark & Lisa Henderson" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-base text-white placeholder-slate-600 outline-none" />
+            </div>
+            <div>
+              <label for="field-owner-contact" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Owner Phone / Email (Optional)</label>
+              <input id="field-owner-contact" type="text" placeholder="(850) 555-0194 / email" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-base text-white placeholder-slate-600 outline-none" />
+            </div>
+          </div>
+
+          <!-- Street Address & City -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div class="sm:col-span-2">
+              <label for="field-address" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Job Street Address *</label>
+              <input id="field-address" type="text" required placeholder="e.g. 5120 Hwy 231" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-base text-white placeholder-slate-600 outline-none" />
+            </div>
+            <div>
+              <label for="field-city" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">City *</label>
+              <input id="field-city" type="text" required placeholder="e.g. Youngstown" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-base text-white placeholder-slate-600 outline-none" />
+            </div>
+          </div>
+
+          <!-- County Quick-Select Pills + County & State -->
+          <div>
+            <label for="field-county" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">County & State *</label>
+            <div class="flex flex-wrap gap-1.5 mb-2">
+              <button type="button" data-county="Bay" class="county-pill btn-tactile min-h-[42px] px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Bay</button>
+              <button type="button" data-county="Washington" class="county-pill btn-tactile min-h-[42px] px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Washington</button>
+              <button type="button" data-county="Jackson" class="county-pill btn-tactile min-h-[42px] px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Jackson</button>
+              <button type="button" data-county="Calhoun" class="county-pill btn-tactile min-h-[42px] px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Calhoun</button>
+              <button type="button" data-county="Holmes" class="county-pill btn-tactile min-h-[42px] px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Holmes</button>
+              <button type="button" data-county="Walton" class="county-pill btn-tactile min-h-[42px] px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Walton</button>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5">
+              <input id="field-county" type="text" required placeholder="County" class="col-span-2 min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-base text-white placeholder-slate-600 outline-none" />
+              <input id="field-state" type="text" value="FL" placeholder="State" class="min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-base font-mono uppercase text-white outline-none" />
+            </div>
+          </div>
+
+          <!-- Parcel / Tax ID & Section/Township/Range -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="field-parcel" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Parcel / Tax ID #</label>
+              <input id="field-parcel" type="text" placeholder="e.g. 05412-000-000" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-sm font-mono text-white placeholder-slate-600 outline-none" />
+            </div>
+            <div>
+              <label for="field-str" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Section / Township / Range</label>
+              <input id="field-str" type="text" placeholder="e.g. Sec 14 / T2S / R13W" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-sm font-mono text-white placeholder-slate-600 outline-none" />
+            </div>
+          </div>
+
+          <!-- GPS Coordinates & Land Surface Elevation -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Wellhead GPS (Lat, Lon)</label>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input id="field-gps" type="text" placeholder="30.29412, -85.51204" class="flex-1 min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-sm font-mono text-sky-300 placeholder-slate-600 outline-none" />
+                <button id="grab-gps-btn" type="button" class="btn-tactile min-h-[48px] py-3 px-4 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border-2 border-sky-500/40 font-extrabold text-xs flex items-center justify-center gap-2 shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+                  </svg>
+                  <span id="grab-gps-label">Grab Current GPS</span>
+                </button>
+              </div>
+            </div>
+            <div>
+              <label for="field-elevation" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Surface Elev. (ft)</label>
+              <input id="field-elevation" type="number" step="0.5" placeholder="68" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-base font-mono text-white placeholder-slate-600 outline-none" />
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- =============================================================== -->
+      <!-- SECTION 2: Borehole, Casing & Liner Specifications              -->
+      <!-- =============================================================== -->
+      <details open class="group bg-slate-900 border-2 border-slate-800 rounded-2xl overflow-hidden">
+        <summary class="list-none cursor-pointer p-4 flex items-center justify-between bg-slate-900 hover:bg-slate-850 select-none">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-sky-500/20 text-sky-400 font-mono font-extrabold text-xs flex items-center justify-center">2</span>
+            <h3 class="font-extrabold text-sm uppercase tracking-wider text-sky-400">Borehole, Casing & Liner Specs</h3>
+          </div>
+          <svg class="w-5 h-5 text-slate-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+          </svg>
+        </summary>
+
+        <div class="p-4 pt-2 border-t border-slate-800 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="field-borehole-depth" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Total Borehole Depth (ft) *</label>
+              <input id="field-borehole-depth" type="number" step="0.5" min="0" required placeholder="240" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-base font-mono font-bold text-white placeholder-slate-600 outline-none" />
+            </div>
+            <div>
+              <label for="field-completed-depth" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Completed Well Depth (ft) *</label>
+              <input id="field-completed-depth" type="number" step="0.5" min="0" required placeholder="240" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-base font-mono font-bold text-white placeholder-slate-600 outline-none" />
+            </div>
+            <div>
+              <label for="field-borehole-dia" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Borehole Dia. (in)</label>
+              <input id="field-borehole-dia" type="text" placeholder='e.g. 7-7/8" / 6"' class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-base font-mono text-white placeholder-slate-600 outline-none" />
+            </div>
+          </div>
+
+          <!-- Primary Casing Diameter Quick Pills & Material -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="field-casing-dia" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Casing Diameter (in) *</label>
+              <div class="flex gap-1.5 mb-2">
+                <button type="button" data-dia="2" class="dia-pill btn-tactile min-h-[42px] flex-1 py-2 rounded-lg text-xs font-mono font-extrabold bg-slate-800 text-slate-200 border border-slate-700">2"</button>
+                <button type="button" data-dia="4" class="dia-pill btn-tactile min-h-[42px] flex-1 py-2 rounded-lg text-xs font-mono font-extrabold bg-slate-800 text-slate-200 border border-slate-700">4"</button>
+                <button type="button" data-dia="5" class="dia-pill btn-tactile min-h-[42px] flex-1 py-2 rounded-lg text-xs font-mono font-extrabold bg-slate-800 text-slate-200 border border-slate-700">5"</button>
+                <button type="button" data-dia="6" class="dia-pill btn-tactile min-h-[42px] flex-1 py-2 rounded-lg text-xs font-mono font-extrabold bg-slate-800 text-slate-200 border border-slate-700">6"</button>
+                <button type="button" data-dia="8" class="dia-pill btn-tactile min-h-[42px] flex-1 py-2 rounded-lg text-xs font-mono font-extrabold bg-slate-800 text-slate-200 border border-slate-700">8"</button>
+              </div>
+              <input id="field-casing-dia" type="text" required placeholder="e.g. 4" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-base font-mono text-white placeholder-slate-600 outline-none" />
+            </div>
+
+            <div>
+              <label for="field-casing-mat" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Casing Material</label>
+              <select id="field-casing-mat" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-base text-white outline-none sm:mt-[46px]">
+                <option value="PVC Sch 40">PVC Sch 40</option>
+                <option value="PVC Sch 80">PVC Sch 80</option>
+                <option value="SDR-17 / SDR-21">SDR-17 / SDR-21</option>
+                <option value="Galvanized Steel">Galvanized Steel</option>
+                <option value="Black Steel">Black Steel</option>
+                <option value="Stainless Steel">Stainless Steel</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Casing From-To & Stick-Up -->
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label for="field-casing-from" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Casing From (ft)</label>
+              <input id="field-casing-from" type="number" step="0.5" value="0" placeholder="0" class="w-full min-h-[48px] px-3 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-base font-mono text-white outline-none" />
+            </div>
+            <div>
+              <label for="field-casing-to" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Casing To (ft)</label>
+              <input id="field-casing-to" type="number" step="0.5" placeholder="145" class="w-full min-h-[48px] px-3 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-base font-mono font-bold text-white outline-none" />
+            </div>
+            <div>
+              <label for="field-stickup" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Stick-Up (in)</label>
+              <input id="field-stickup" type="number" step="1" placeholder="12" class="w-full min-h-[48px] px-3 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-base font-mono text-white outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label for="field-shoe-pitless" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Drive Shoe / Pitless Adapter / Joint Notes</label>
+            <input id="field-shoe-pitless" type="text" placeholder="e.g. Solvent-weld bell joints, seated 2 ft into limestone" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-sm text-white placeholder-slate-600 outline-none" />
+          </div>
+
+          <!-- Optional Liner / Telescoping Casing -->
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2.5">
+            <div class="text-xs font-bold uppercase text-slate-400">Liner / Telescoping Casing (Optional)</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div>
+                <label for="field-liner-from" class="block text-[11px] text-slate-400 mb-1">From (ft)</label>
+                <input id="field-liner-from" type="number" step="0.5" placeholder="—" class="w-full min-h-[44px] px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-sm font-mono text-white outline-none" />
+              </div>
+              <div>
+                <label for="field-liner-to" class="block text-[11px] text-slate-400 mb-1">To (ft)</label>
+                <input id="field-liner-to" type="number" step="0.5" placeholder="—" class="w-full min-h-[44px] px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-sm font-mono text-white outline-none" />
+              </div>
+              <div>
+                <label for="field-liner-dia" class="block text-[11px] text-slate-400 mb-1">Dia. (in)</label>
+                <input id="field-liner-dia" type="text" placeholder='e.g. 2"' class="w-full min-h-[44px] px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-sm font-mono text-white outline-none" />
+              </div>
+              <div>
+                <label for="field-liner-mat" class="block text-[11px] text-slate-400 mb-1">Material</label>
+                <input id="field-liner-mat" type="text" placeholder="PVC / SS" class="w-full min-h-[44px] px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white outline-none" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- =============================================================== -->
+      <!-- SECTION 3: Screen, Filter Pack & Open-Hole Interval             -->
+      <!-- =============================================================== -->
+      <details open class="group bg-slate-900 border-2 border-slate-800 rounded-2xl overflow-hidden">
+        <summary class="list-none cursor-pointer p-4 flex items-center justify-between bg-slate-900 hover:bg-slate-850 select-none">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-sky-500/20 text-sky-400 font-mono font-extrabold text-xs flex items-center justify-center">3</span>
+            <h3 class="font-extrabold text-sm uppercase tracking-wider text-sky-400">Screen, Filter Pack & Open-Hole</h3>
+          </div>
+          <svg class="w-5 h-5 text-slate-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+          </svg>
+        </summary>
+
+        <div class="p-4 pt-2 border-t border-slate-800 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="field-completion-type" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Completion Type</label>
+              <select id="field-completion-type" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-sm font-semibold text-white outline-none">
+                <option value="Open Hole">Open Hole</option>
+                <option value="Slotted / Wire-Wrap Screen">Slotted / Wire-Wrap Screen</option>
+                <option value="Perforated Casing">Perforated Casing</option>
+              </select>
+            </div>
+            <div>
+              <label for="field-screen-mat" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Screen Material</label>
+              <select id="field-screen-mat" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-sm font-semibold text-white outline-none">
+                <option value="None (Open Hole)">None (Open Hole)</option>
+                <option value="PVC">PVC</option>
+                <option value="Stainless Steel">Stainless Steel</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div>
+              <label for="field-screen-from" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">From (ft)</label>
+              <input id="field-screen-from" type="number" step="0.5" placeholder="145" class="w-full min-h-[48px] px-3 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-sm font-mono text-white outline-none" />
+            </div>
+            <div>
+              <label for="field-screen-to" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">To (ft)</label>
+              <input id="field-screen-to" type="number" step="0.5" placeholder="240" class="w-full min-h-[48px] px-3 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-sm font-mono text-white outline-none" />
+            </div>
+            <div>
+              <label for="field-screen-dia" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Screen Dia. (in)</label>
+              <input id="field-screen-dia" type="text" placeholder="e.g. 4" class="w-full min-h-[48px] px-3 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-sm font-mono text-white outline-none" />
+            </div>
+            <div>
+              <label for="field-screen-slot" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Slot Size</label>
+              <input id="field-screen-slot" type="text" placeholder="e.g. .012" class="w-full min-h-[48px] px-3 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-sm font-mono text-white outline-none" />
+            </div>
+          </div>
+
+          <!-- Gravel / Filter Pack -->
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2.5">
+            <div class="text-xs font-bold uppercase text-slate-400">Gravel / Filter Pack (If Installed)</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div>
+                <label for="field-pack-from" class="block text-[11px] text-slate-400 mb-1">From (ft)</label>
+                <input id="field-pack-from" type="number" step="0.5" placeholder="—" class="w-full min-h-[44px] px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-sm font-mono text-white outline-none" />
+              </div>
+              <div>
+                <label for="field-pack-to" class="block text-[11px] text-slate-400 mb-1">To (ft)</label>
+                <input id="field-pack-to" type="number" step="0.5" placeholder="—" class="w-full min-h-[44px] px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-sm font-mono text-white outline-none" />
+              </div>
+              <div>
+                <label for="field-pack-type" class="block text-[11px] text-slate-400 mb-1">Size / Type</label>
+                <input id="field-pack-type" type="text" placeholder="20/40 Silica" class="w-full min-h-[44px] px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white outline-none" />
+              </div>
+              <div>
+                <label for="field-pack-amount" class="block text-[11px] text-slate-400 mb-1">Amount</label>
+                <input id="field-pack-amount" type="text" placeholder="e.g. 6 bags" class="w-full min-h-[44px] px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white outline-none" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- =============================================================== -->
+      <!-- SECTION 4: Annular Seal, Grouting & Sanitary Protection         -->
+      <!-- =============================================================== -->
+      <details open class="group bg-slate-900 border-2 border-slate-800 rounded-2xl overflow-hidden">
+        <summary class="list-none cursor-pointer p-4 flex items-center justify-between bg-slate-900 hover:bg-slate-850 select-none">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-400 font-mono font-extrabold text-xs flex items-center justify-center">4</span>
+            <h3 class="font-extrabold text-sm uppercase tracking-wider text-amber-400">Annular Seal, Grout & Sanitary</h3>
+          </div>
+          <svg class="w-5 h-5 text-slate-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+          </svg>
+        </summary>
+
+        <div class="p-4 pt-2 border-t border-slate-800 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="field-grout-mat" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Grout / Seal Material</label>
+              <select id="field-grout-mat" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-sm font-semibold text-white outline-none">
+                <option value="Neat Portland Cement">Neat Portland Cement</option>
+                <option value="Bentonite Chips / Pellets">Bentonite Chips / Pellets</option>
+                <option value="High-Solids Bentonite Grout">High-Solids Bentonite Grout</option>
+                <option value="Cement-Bentonite Mix">Cement-Bentonite Mix</option>
+              </select>
+            </div>
+            <div>
+              <label for="field-grout-method" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Placement Method</label>
+              <select id="field-grout-method" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-sm font-semibold text-white outline-none">
+                <option value="Tremie Pipe Bottom-Up">Tremie Pipe Bottom-Up</option>
+                <option value="Pressure Grouted">Pressure Grouted</option>
+                <option value="Gravity / Poured">Gravity / Poured</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label for="field-grout-from" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Grout From (ft)</label>
+              <input id="field-grout-from" type="number" step="0.5" value="0" placeholder="0" class="w-full min-h-[48px] px-3 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-sm font-mono text-white outline-none" />
+            </div>
+            <div>
+              <label for="field-grout-to" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Grout To (ft)</label>
+              <input id="field-grout-to" type="number" step="0.5" placeholder="145" class="w-full min-h-[48px] px-3 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-sm font-mono text-white outline-none" />
+            </div>
+            <div class="col-span-2 sm:col-span-1">
+              <label for="field-grout-bags" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Total Bags Used</label>
+              <input id="field-grout-bags" type="text" placeholder="e.g. 20 cement + 2 bent." class="w-full min-h-[48px] px-3 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-sm text-white placeholder-slate-600 outline-none" />
+            </div>
+          </div>
+
+          <!-- Sanitary Protection Checklist -->
+          <div>
+            <span class="block text-xs font-bold uppercase text-slate-400 mb-2">Sanitary Protection Installed</span>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <label class="btn-tactile min-h-[48px] cursor-pointer flex items-center gap-2.5 px-3.5 py-3 rounded-xl bg-slate-950 border-2 border-slate-800 text-xs font-bold text-slate-200 select-none">
+                <input id="chk-sanitary-seal" type="checkbox" class="accent-amber-400 w-4 h-4" checked />
+                <span>Sanitary Well Seal / Cap</span>
+              </label>
+              <label class="btn-tactile min-h-[48px] cursor-pointer flex items-center gap-2.5 px-3.5 py-3 rounded-xl bg-slate-950 border-2 border-slate-800 text-xs font-bold text-slate-200 select-none">
+                <input id="chk-concrete-pad" type="checkbox" class="accent-amber-400 w-4 h-4" checked />
+                <span>Concrete Apron / Pad</span>
+              </label>
+              <label class="btn-tactile min-h-[48px] cursor-pointer flex items-center gap-2.5 px-3.5 py-3 rounded-xl bg-slate-950 border-2 border-slate-800 text-xs font-bold text-slate-200 select-none">
+                <input id="chk-bollards" type="checkbox" class="accent-amber-400 w-4 h-4" />
+                <span>Protective Bollards</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- =============================================================== -->
+      <!-- SECTION 5: Lithology / Formation Log Builder                    -->
+      <!-- =============================================================== -->
+      <details open class="group bg-slate-900 border-2 border-slate-800 rounded-2xl overflow-hidden">
+        <summary class="list-none cursor-pointer p-4 flex items-center justify-between bg-slate-900 hover:bg-slate-850 select-none">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 font-mono font-extrabold text-xs flex items-center justify-center">5</span>
+            <div>
+              <h3 class="font-extrabold text-sm uppercase tracking-wider text-emerald-400">Lithology / Formation Log</h3>
+              <p class="text-[11px] text-slate-400">Strata intervals from surface to borehole depth</p>
+            </div>
+          </div>
+          <svg class="w-5 h-5 text-slate-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+          </svg>
+        </summary>
+
+        <div class="p-4 pt-2 border-t border-slate-800 space-y-3">
+          <div class="flex justify-end">
+            <button id="add-layer-btn" type="button" class="btn-tactile min-h-[44px] py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 shadow-md">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              <span>Add Layer</span>
+            </button>
+          </div>
+
+          <div id="lithology-layers-container" class="space-y-3">
+            <!-- Dynamic Lithology Layer Cards -->
+          </div>
+
+          <button id="add-layer-bottom-btn" type="button" class="btn-tactile min-h-[48px] w-full py-3.5 rounded-xl border-2 border-dashed border-slate-700 hover:border-emerald-500/60 text-slate-300 hover:text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span>+ Add Next Formation Layer</span>
+          </button>
+        </div>
+      </details>
+
+      <!-- =============================================================== -->
+      <!-- SECTION 6: Water Level, Yield & Pump Test Data                  -->
+      <!-- =============================================================== -->
+      <details open class="group bg-slate-900 border-2 border-slate-800 rounded-2xl overflow-hidden">
+        <summary class="list-none cursor-pointer p-4 flex items-center justify-between bg-slate-900 hover:bg-slate-850 select-none">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-sky-500/20 text-sky-400 font-mono font-extrabold text-xs flex items-center justify-center">6</span>
+            <h3 class="font-extrabold text-sm uppercase tracking-wider text-sky-400">Water Level, Yield & Pump Test</h3>
+          </div>
+          <svg class="w-5 h-5 text-slate-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+          </svg>
+        </summary>
+
+        <div class="p-4 pt-2 border-t border-slate-800 space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div>
+              <label for="field-swl" class="block text-[11px] font-bold uppercase text-sky-300 mb-1">Static WL (ft)</label>
+              <input id="field-swl" type="number" step="0.5" placeholder="36" class="w-full min-h-[48px] px-3 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-base font-mono font-bold text-sky-300 placeholder-slate-600 outline-none" />
+            </div>
+            <div>
+              <label for="field-pwl" class="block text-[11px] font-bold uppercase text-sky-300 mb-1">Pumping WL (ft)</label>
+              <input id="field-pwl" type="number" step="0.5" placeholder="49" class="w-full min-h-[48px] px-3 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-base font-mono font-bold text-sky-300 placeholder-slate-600 outline-none" />
+            </div>
+            <div>
+              <label for="field-drawdown" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Drawdown (ft)</label>
+              <input id="field-drawdown" type="text" readonly placeholder="Auto" class="w-full min-h-[48px] px-3 py-3 bg-slate-950/60 border-2 border-slate-800 rounded-xl text-base font-mono font-bold text-amber-300 placeholder-slate-600 outline-none" />
+            </div>
+            <div>
+              <label for="field-artesian" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Artesian (+ft)</label>
+              <input id="field-artesian" type="text" placeholder="N/A" class="w-full min-h-[48px] px-3 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-sm font-mono text-white placeholder-slate-600 outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="field-yield" class="block text-xs font-bold uppercase text-emerald-300 mb-1.5">Test Pumping Rate (GPM)</label>
+              <input id="field-yield" type="number" step="1" placeholder="50" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-emerald-500 rounded-xl text-base font-mono font-bold text-emerald-300 placeholder-slate-600 outline-none" />
+            </div>
+            <div>
+              <label for="field-test-duration" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Test Duration (hrs)</label>
+              <input id="field-test-duration" type="number" step="0.25" placeholder="2" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-base font-mono text-white placeholder-slate-600 outline-none" />
+            </div>
+            <div>
+              <label for="field-test-method" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Test Method</label>
+              <select id="field-test-method" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-sm font-semibold text-white outline-none">
+                <option value="Air Lift">Air Lift</option>
+                <option value="Submersible Test Pump">Submersible Test Pump</option>
+                <option value="Bailer">Bailer</option>
+                <option value="Jet Pump">Jet Pump</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="field-water-quality" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Water Quality / Field Observations</label>
+            <input id="field-water-quality" type="text" placeholder="e.g. Clear, no odor/iron, pH 7.4, TDS 195 ppm" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-sky-500 rounded-xl text-sm text-white placeholder-slate-600 outline-none" />
+          </div>
+        </div>
+      </details>
+
+      <!-- =============================================================== -->
+      <!-- SECTION 7: Crew, Equipment & Completion Report Notes            -->
+      <!-- =============================================================== -->
+      <details open class="group bg-slate-900 border-2 border-slate-800 rounded-2xl overflow-hidden">
+        <summary class="list-none cursor-pointer p-4 flex items-center justify-between bg-slate-900 hover:bg-slate-850 select-none">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-400 font-mono font-extrabold text-xs flex items-center justify-center">7</span>
+            <h3 class="font-extrabold text-sm uppercase tracking-wider text-amber-400">Crew, Equipment & Report Notes</h3>
+          </div>
+          <svg class="w-5 h-5 text-slate-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+          </svg>
+        </summary>
+
+        <div class="p-4 pt-2 border-t border-slate-800 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="field-rig-id" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Drilling Rig / Unit ID</label>
+              <input id="field-rig-id" type="text" placeholder="e.g. Rig #2 (GEFCO 30K)" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-sm text-white placeholder-slate-600 outline-none" />
+            </div>
+            <div>
+              <label for="field-crew" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Lead Driller / Crew</label>
+              <input id="field-crew" type="text" placeholder="e.g. J. Burkett / Crew" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-sm text-white placeholder-slate-600 outline-none" />
+            </div>
+            <div>
+              <label for="field-license-num" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Contractor License #</label>
+              <input id="field-license-num" type="text" placeholder="e.g. FL-WWC-11482" class="w-full min-h-[48px] px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-sm font-mono text-white placeholder-slate-600 outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="btn-tactile min-h-[48px] cursor-pointer flex items-center justify-between px-4 py-3 rounded-xl bg-slate-950 border-2 border-slate-800 text-xs font-extrabold text-emerald-300 select-none">
+              <span>Well Disinfected / Shock Chlorinated Upon Completion</span>
+              <input id="chk-chlorinated" type="checkbox" class="accent-emerald-400 w-5 h-5" checked />
+            </label>
+          </div>
+
+          <div>
+            <label for="field-notes" class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Field / Completion Report Remarks</label>
+            <textarea id="field-notes" rows="3" placeholder="Bit sizes used, mud weight, lost circulation zones, pump/tank specs, inspection remarks..." class="w-full px-3.5 py-3 bg-slate-950 border-2 border-slate-800 focus:border-amber-500 rounded-xl text-base text-white placeholder-slate-600 outline-none"></textarea>
+          </div>
+        </div>
+      </details>
+
+      <!-- Submit Button -->
+      <div class="pt-2">
+        <button type="submit" class="btn-tactile min-h-[54px] w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-extrabold text-base shadow-xl shadow-amber-500/20 flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+          </svg>
+          <span>Save Well Completion Log</span>
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: WELL DETAIL SHEET, WELLBORE DIAGRAM & REPORT ACTIONS         -->
+  <!-- ===================================================================== -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden bg-slate-950 flex-col overflow-hidden">
+    <!-- Sticky Detail Header -->
+    <div class="no-print bg-slate-900 border-b-2 border-slate-800 px-4 py-3 safe-top flex items-center justify-between gap-2 shrink-0">
+      <button id="close-detail-btn" type="button" class="btn-tactile min-h-[48px] flex items-center gap-1.5 py-2.5 px-3.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-sm border border-slate-700">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+        </svg>
+        <span>Back</span>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <button id="detail-edit-btn" type="button" class="btn-tactile min-h-[48px] flex items-center gap-1.5 py-2.5 px-3.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-extrabold text-xs">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+          </svg>
+          <span>Edit</span>
+        </button>
+        <button id="detail-delete-btn" type="button" class="btn-tactile min-h-[48px] flex items-center gap-1.5 py-2.5 px-3.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-400 border border-red-500/30 font-bold text-xs">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Detail Content -->
+    <div id="detail-content" class="flex-1 overflow-y-auto px-4 py-5 space-y-5 max-w-3xl w-full mx-auto pb-28">
+      <!-- Populated dynamically -->
+    </div>
+  </div>
+
+  <script>
+    /**
+     * WELL COMPLETION & DRILL LOG
+     * Standalone offline-first field drill log and completion report builder.
+     */
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'well_completion_drill_logs_v1';
+
+      const FORMATION_TYPES = [
+        { label: 'Topsoil / Fill', color: '#78553a', text: '#fef3c7' },
+        { label: 'Sand', color: '#eab308', text: '#0f172a' },
+        { label: 'Clay', color: '#b45309', text: '#fffbeb' },
+        { label: 'Sandy Clay', color: '#d97706', text: '#0f172a' },
+        { label: 'Limestone', color: '#38bdf8', text: '#082f49' },
+        { label: 'Sandstone', color: '#f97316', text: '#fff7ed' },
+        { label: 'Shell / Marl', color: '#94a3b8', text: '#0f172a' },
+        { label: 'Gravel', color: '#64748b', text: '#f8fafc' },
+        { label: 'Hardpan / Rock', color: '#475569', text: '#f8fafc' }
+      ];
+
+      // Pre-loaded Northwest Florida Domestic Well Sample
+      const SAMPLE_LOG = {
+        id: 'sample-nwfl-well-001',
+        isSample: true,
+        reportStatus: 'Report Pending',
+        filingDate: '',
+        workType: 'New Well',
+        wellUse: 'Domestic / Potable',
+        drillingMethod: 'Mud Rotary',
+        permitNumber: 'NWFWMD-2026-09142',
+        wellTag: 'FL-TAG-77410',
+        startDate: new Date().toISOString().split('T')[0],
+        completionDate: new Date().toISOString().split('T')[0],
+        ownerName: 'Pine Ridge Homestead (Sample)',
+        ownerContact: '(850) 555-0148',
+        address: '6840 Hwy 231',
+        city: 'Youngstown',
+        county: 'Bay',
+        state: 'FL',
+        parcelId: '04891-010-000',
+        str: 'Sec 22 / T1S / R13W',
+        gps: '30.36418, -85.43892',
+        surfaceElevation: 74,
+        boreholeDepth: 230,
+        completedDepth: 230,
+        boreholeDiameter: '7-7/8"',
+        casingDiameter: '4',
+        casingMaterial: 'PVC Sch 40',
+        casingFrom: 0,
+        casingTo: 140,
+        stickUp: 14,
+        shoePitlessNotes: 'Solvent-weld bell joints, seated 2 ft into Ocala Limestone',
+        linerFrom: null,
+        linerTo: null,
+        linerDiameter: '',
+        linerMaterial: '',
+        completionType: 'Open Hole',
+        screenMaterial: 'None (Open Hole)',
+        screenFrom: 140,
+        screenTo: 230,
+        screenDiameter: '3-7/8',
+        screenSlot: 'Open Hole',
+        packFrom: null,
+        packTo: null,
+        packType: '',
+        packAmount: '',
+        groutMaterial: 'Neat Portland Cement',
+        groutMethod: 'Tremie Pipe Bottom-Up',
+        groutFrom: 0,
+        groutTo: 140,
+        groutBags: '21 Portland + 2 Bentonite',
+        sanitarySeal: true,
+        concretePad: true,
+        bollards: false,
+        staticWaterLevel: 38,
+        pumpingWaterLevel: 51,
+        drawdown: 13,
+        artesianHead: 'N/A',
+        testRateGpm: 50,
+        testDurationHrs: 2,
+        testMethod: 'Air Lift',
+        waterQualityNotes: 'Clear, odor-free, pH 7.5, TDS 185 ppm',
+        rigId: 'Rig #1 (Rotary)',
+        crewNames: 'Burkett & Sons Crew',
+        licenseNumber: 'FL-WWC-11482',
+        chlorinated: true,
+        notes: 'Sample NW Florida domestic Floridan Aquifer well completion record. Casing grouted bottom-up via tremie pipe with full cement return at surface. Shock chlorinated and sealed with watertight sanitary cap.',
+        lithology: [
+          { from: 0, to: 15, formation: 'Topsoil / Fill', notes: 'Dark brown sandy organic topsoil', waterBearing: false },
+          { from: 15, to: 62, formation: 'Sand', notes: 'Fine-to-medium tan & white quartz sand', waterBearing: true },
+          { from: 62, to: 110, formation: 'Sandy Clay', notes: 'Bluish-gray Hawthorn confining clay', waterBearing: false },
+          { from: 110, to: 138, formation: 'Shell / Marl', notes: 'Dense gray shelly marl', waterBearing: false },
+          { from: 138, to: 230, formation: 'Limestone', notes: 'Creamy fossiliferous Floridan limestone — strong yield', waterBearing: true }
+        ]
+      };
+
+      // Application State
+      let wellLogs = [];
+      let activeFilter = 'ALL';
+      let searchQuery = '';
+      let currentDetailId = null;
+
+      // DOM References
+      const logsListContainer = document.getElementById('logs-list-container');
+      const visibleCountLabel = document.getElementById('visible-count-label');
+      const searchInput = document.getElementById('search-input');
+      const clearSearchBtn = document.getElementById('clear-search-btn');
+
+      const formModal = document.getElementById('form-modal');
+      const drillLogForm = document.getElementById('drill-log-form');
+      const detailModal = document.getElementById('detail-modal');
+      const detailContent = document.getElementById('detail-content');
+      const lithologyContainer = document.getElementById('lithology-layers-container');
+
+      function init() {
+        loadLogs();
+        bindEvents();
+        renderAll();
+      }
+
+      function loadLogs() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw === null) {
+            wellLogs = [SAMPLE_LOG];
+            saveLogs();
+          } else {
+            const parsed = JSON.parse(raw);
+            wellLogs = Array.isArray(parsed) ? parsed : [];
+          }
+        } catch (err) {
+          console.error('Error loading localStorage:', err);
+          wellLogs = [SAMPLE_LOG];
+        }
+      }
+
+      function saveLogs() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(wellLogs));
+        } catch (err) {
+          showToast('Could not save to device storage.', 'error');
+        }
+      }
+
+      function renderAll() {
+        renderDashboardStats();
+        renderLogsList();
+      }
+
+      /**
+       * Update 4-tile Operational Summary
+       */
+      function renderDashboardStats() {
+        const totalWells = wellLogs.length;
+        const totalFootage = wellLogs.reduce((sum, l) => sum + (parseFloat(l.completedDepth ?? l.boreholeDepth) || 0), 0);
+        const avgDepth = totalWells > 0 ? Math.round(totalFootage / totalWells) : 0;
+        const pendingReports = wellLogs.filter(l => (l.reportStatus || 'Report Pending') === 'Report Pending').length;
+
+        document.getElementById('stat-total-wells').textContent = totalWells;
+        document.getElementById('stat-total-footage').textContent = totalFootage.toLocaleString();
+        document.getElementById('stat-avg-depth').textContent = avgDepth.toLocaleString();
+        document.getElementById('stat-pending-reports').textContent = pendingReports;
+      }
+
+      /**
+       * Render filtered and searched well cards
+       */
+      function renderLogsList() {
+        const q = searchQuery.trim().toLowerCase();
+        const filtered = wellLogs
+          .filter(log => {
+            if (activeFilter.startsWith('STATUS:')) {
+              const targetStatus = activeFilter.replace('STATUS:', '');
+              if ((log.reportStatus || 'Report Pending') !== targetStatus) return false;
+            } else if (activeFilter.startsWith('WORK:')) {
+              const targetWork = activeFilter.replace('WORK:', '');
+              if (log.workType !== targetWork) return false;
+            }
+
+            if (!q) return true;
+            const haystack = [
+              log.ownerName,
+              log.address,
+              log.city,
+              log.county,
+              log.permitNumber,
+              log.parcelId,
+              log.wellTag,
+              log.workType,
+              log.wellUse
+            ].join(' ').toLowerCase();
+            return haystack.includes(q);
+          })
+          .sort((a, b) => (b.completionDate || '').localeCompare(a.completionDate || ''));
+
+        visibleCountLabel.textContent = `Showing ${filtered.length} of ${wellLogs.length} log${wellLogs.length === 1 ? '' : 's'}`;
+
+        if (filtered.length === 0) {
+          logsListContainer.innerHTML = `
+            <div class="bg-slate-900/70 border-2 border-dashed border-slate-800 rounded-2xl p-8 text-center">
+              <div class="w-12 h-12 rounded-2xl bg-slate-800 text-slate-400 mx-auto flex items-center justify-center mb-3">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m5.231 13.481L15 17.25m-4.5-15H5.625c-.621 0-1.125.504-1.125 1.125v16.5c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9zm3.75 11.625a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
+                </svg>
+              </div>
+              <p class="font-bold text-slate-200 text-base">No Well Logs Found</p>
+              <p class="text-xs text-slate-400 mt-1 max-w-xs mx-auto">Tap <span class="text-amber-400 font-bold">+ New Well Log</span> at the top right to start a drill log, or clear your current search/filters.</p>
+            </div>
+          `;
+          return;
+        }
+
+        logsListContainer.innerHTML = filtered.map(log => {
+          const isFiled = log.reportStatus === 'Report Filed';
+          const statusBadge = isFiled
+            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+            : 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+          const depthVal = log.completedDepth ?? log.boreholeDepth ?? 0;
+
+          return `
+            <article data-log-id="${escapeHtml(log.id)}" class="log-card btn-tactile cursor-pointer bg-slate-900 hover:bg-slate-850 border-2 border-slate-800 hover:border-slate-700 rounded-2xl p-4 shadow-md transition">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                    <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg border ${statusBadge}">
+                      ${escapeHtml(log.reportStatus || 'Report Pending')}
+                    </span>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                      ${escapeHtml(log.workType)}
+                    </span>
+                    ${log.isSample ? `<span class="text-[10px] font-mono font-extrabold uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">Sample</span>` : ''}
+                  </div>
+                  <h3 class="text-base sm:text-lg font-extrabold text-white truncate">${escapeHtml(log.ownerName)}</h3>
+                  <p class="text-xs text-slate-400 truncate mt-0.5">${escapeHtml(log.address)}${log.city ? `, ${escapeHtml(log.city)}` : ''} (${escapeHtml(log.county || '')} Co.)</p>
+                </div>
+
+                <div class="text-right shrink-0">
+                  <div class="text-lg font-extrabold font-mono text-amber-400 leading-none">${escapeHtml(String(depthVal))} <span class="text-xs text-slate-400">ft</span></div>
+                  <div class="text-[11px] font-mono text-slate-400 mt-1">${escapeHtml(log.completionDate || '')}</div>
+                </div>
+              </div>
+
+              <!-- Quick Spec Strip -->
+              <div class="mt-3 pt-2.5 border-t border-slate-800/90 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2.5 font-mono text-slate-300">
+                  <span><strong class="text-sky-400">${escapeHtml(String(log.casingDiameter || '-'))}"</strong> Casing (${escapeHtml(String(log.casingTo ?? '-'))}')</span>
+                  ${log.testRateGpm ? `<span>• <strong class="text-emerald-400">${escapeHtml(String(log.testRateGpm))}</strong> GPM</span>` : ''}
+                </div>
+                <div class="font-mono text-[11px] text-slate-400">
+                  ${log.permitNumber ? `Permit: <span class="text-slate-200">${escapeHtml(log.permitNumber)}</span>` : 'No Permit #'}
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      /**
+       * Open Form Modal for Creating or Editing a Well Log
+       */
+      function openFormModal(existingLog = null) {
+        drillLogForm.reset();
+        lithologyContainer.innerHTML = '';
+
+        if (existingLog) {
+          document.getElementById('form-modal-title').textContent = 'Edit Well Log';
+          document.getElementById('entry-id').value = existingLog.id;
+
+          setReportStatusSelection(existingLog.reportStatus || 'Report Pending');
+          document.getElementById('field-filing-date').value = existingLog.filingDate || '';
+          document.getElementById('field-work-type').value = existingLog.workType || 'New Well';
+          document.getElementById('field-well-use').value = existingLog.wellUse || 'Domestic / Potable';
+          document.getElementById('field-drilling-method').value = existingLog.drillingMethod || 'Mud Rotary';
+          document.getElementById('field-permit').value = existingLog.permitNumber || '';
+          document.getElementById('field-well-tag').value = existingLog.wellTag || '';
+          document.getElementById('field-start-date').value = existingLog.startDate || '';
+          document.getElementById('field-date').value = existingLog.completionDate || '';
+          document.getElementById('field-owner').value = existingLog.ownerName || '';
+          document.getElementById('field-owner-contact').value = existingLog.ownerContact || '';
+          document.getElementById('field-address').value = existingLog.address || '';
+          document.getElementById('field-city').value = existingLog.city || '';
+          document.getElementById('field-county').value = existingLog.county || '';
+          document.getElementById('field-state').value = existingLog.state || 'FL';
+          document.getElementById('field-parcel').value = existingLog.parcelId || '';
+          document.getElementById('field-str').value = existingLog.str || '';
+          document.getElementById('field-gps').value = existingLog.gps || '';
+          document.getElementById('field-elevation').value = existingLog.surfaceElevation ?? '';
+
+          document.getElementById('field-borehole-depth').value = existingLog.boreholeDepth ?? '';
+          document.getElementById('field-completed-depth').value = existingLog.completedDepth ?? '';
+          document.getElementById('field-borehole-dia').value = existingLog.boreholeDiameter || '';
+          document.getElementById('field-casing-dia').value = existingLog.casingDiameter || '';
+          document.getElementById('field-casing-mat').value = existingLog.casingMaterial || 'PVC Sch 40';
+          document.getElementById('field-casing-from').value = existingLog.casingFrom ?? 0;
+          document.getElementById('field-casing-to').value = existingLog.casingTo ?? '';
+          document.getElementById('field-stickup').value = existingLog.stickUp ?? '';
+          document.getElementById('field-shoe-pitless').value = existingLog.shoePitlessNotes || '';
+          document.getElementById('field-liner-from').value = existingLog.linerFrom ?? '';
+          document.getElementById('field-liner-to').value = existingLog.linerTo ?? '';
+          document.getElementById('field-liner-dia').value = existingLog.linerDiameter || '';
+          document.getElementById('field-liner-mat').value = existingLog.linerMaterial || '';
+
+          document.getElementById('field-completion-type').value = existingLog.completionType || 'Open Hole';
+          document.getElementById('field-screen-mat').value = existingLog.screenMaterial || 'None (Open Hole)';
+          document.getElementById('field-screen-from').value = existingLog.screenFrom ?? '';
+          document.getElementById('field-screen-to').value = existingLog.screenTo ?? '';
+          document.getElementById('field-screen-dia').value = existingLog.screenDiameter || '';
+          document.getElementById('field-screen-slot').value = existingLog.screenSlot || '';
+          document.getElementById('field-pack-from').value = existingLog.packFrom ?? '';
+          document.getElementById('field-pack-to').value = existingLog.packTo ?? '';
+          document.getElementById('field-pack-type').value = existingLog.packType || '';
+          document.getElementById('field-pack-amount').value = existingLog.packAmount || '';
+
+          document.getElementById('field-grout-mat').value = existingLog.groutMaterial || 'Neat Portland Cement';
+          document.getElementById('field-grout-method').value = existingLog.groutMethod || 'Tremie Pipe Bottom-Up';
+          document.getElementById('field-grout-from').value = existingLog.groutFrom ?? 0;
+          document.getElementById('field-grout-to').value = existingLog.groutTo ?? '';
+          document.getElementById('field-grout-bags').value = existingLog.groutBags || '';
+          document.getElementById('chk-sanitary-seal').checked = Boolean(existingLog.sanitarySeal);
+          document.getElementById('chk-concrete-pad').checked = Boolean(existingLog.concretePad);
+          document.getElementById('chk-bollards').checked = Boolean(existingLog.bollards);
+
+          document.getElementById('field-swl').value = existingLog.staticWaterLevel ?? '';
+          document.getElementById('field-pwl').value = existingLog.pumpingWaterLevel ?? '';
+          document.getElementById('field-artesian').value = existingLog.artesianHead || '';
+          document.getElementById('field-yield').value = existingLog.testRateGpm ?? '';
+          document.getElementById('field-test-duration').value = existingLog.testDurationHrs ?? '';
+          document.getElementById('field-test-method').value = existingLog.testMethod || 'Air Lift';
+          document.getElementById('field-water-quality').value = existingLog.waterQualityNotes || '';
+
+          document.getElementById('field-rig-id').value = existingLog.rigId || '';
+          document.getElementById('field-crew').value = existingLog.crewNames || '';
+          document.getElementById('field-license-num').value = existingLog.licenseNumber || '';
+          document.getElementById('chk-chlorinated').checked = existingLog.chlorinated !== false;
+          document.getElementById('field-notes').value = existingLog.notes || '';
+
+          recalculateDrawdown();
+
+          if (Array.isArray(existingLog.lithology) && existingLog.lithology.length > 0) {
+            existingLog.lithology.forEach(layer => addLithologyLayerRow(layer));
+          } else {
+            addLithologyLayerRow({ from: 0, to: '', formation: 'Topsoil / Fill', notes: '', waterBearing: false });
+          }
+        } else {
+          const today = new Date().toISOString().split('T')[0];
+          document.getElementById('form-modal-title').textContent = 'New Well Log';
+          document.getElementById('entry-id').value = '';
+          setReportStatusSelection('Report Pending');
+          document.getElementById('field-start-date').value = today;
+          document.getElementById('field-date').value = today;
+          document.getElementById('field-state').value = 'FL';
+          document.getElementById('field-casing-from').value = 0;
+          document.getElementById('field-grout-from').value = 0;
+          document.getElementById('chk-sanitary-seal').checked = true;
+          document.getElementById('chk-concrete-pad').checked = true;
+          document.getElementById('chk-bollards').checked = false;
+          document.getElementById('chk-chlorinated').checked = true;
+          document.getElementById('field-drawdown').value = '';
+
+          addLithologyLayerRow({ from: 0, to: '', formation: 'Topsoil / Fill', notes: '', waterBearing: false });
+        }
+
+        formModal.classList.remove('hidden');
+        formModal.classList.add('flex');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeFormModal() {
+        formModal.classList.add('hidden');
+        formModal.classList.remove('flex');
+        document.body.style.overflow = '';
+      }
+
+      function setReportStatusSelection(status) {
+        document.getElementById('field-report-status').value = status;
+        document.querySelectorAll('.status-toggle-btn').forEach(btn => {
+          if (btn.dataset.status === status) {
+            btn.className = status === 'Report Filed'
+              ? 'status-toggle-btn btn-tactile min-h-[48px] py-3 px-3 rounded-xl border-2 font-extrabold text-xs text-center transition bg-emerald-500/20 border-emerald-500 text-emerald-300'
+              : 'status-toggle-btn btn-tactile min-h-[48px] py-3 px-3 rounded-xl border-2 font-extrabold text-xs text-center transition bg-amber-500/20 border-amber-500 text-amber-300';
+          } else {
+            btn.className = 'status-toggle-btn btn-tactile min-h-[48px] py-3 px-3 rounded-xl border-2 font-bold text-xs text-center transition bg-slate-950 border-slate-800 text-slate-300';
+          }
+        });
+      }
+
+      function recalculateDrawdown() {
+        const swl = parseFloat(document.getElementById('field-swl').value);
+        const pwl = parseFloat(document.getElementById('field-pwl').value);
+        const ddInput = document.getElementById('field-drawdown');
+
+        if (!isNaN(swl) && !isNaN(pwl)) {
+          const diff = Math.max(0, pwl - swl);
+          ddInput.value = `${Number(diff.toFixed(1))} ft`;
+        } else {
+          ddInput.value = '';
+        }
+      }
+
+      /**
+       * Append a Lithology Layer Card, auto-filling 'From (ft)' from previous layer's 'To (ft)'
+       */
+      function addLithologyLayerRow(preset = null) {
+        let suggestedFrom = 0;
+        if (preset && preset.from !== undefined && preset.from !== '') {
+          suggestedFrom = preset.from;
+        } else {
+          const existingToInputs = lithologyContainer.querySelectorAll('.litho-to');
+          if (existingToInputs.length > 0) {
+            const lastVal = parseFloat(existingToInputs[existingToInputs.length - 1].value);
+            if (!isNaN(lastVal)) suggestedFrom = lastVal;
+          }
+        }
+
+        const layerIndex = lithologyContainer.children.length + 1;
+        const selectedFormation = (preset && preset.formation) ? preset.formation : 'Sand';
+        const isWater = Boolean(preset && preset.waterBearing);
+
+        const optionsHtml = FORMATION_TYPES.map(f =>
+          `<option value="${escapeHtml(f.label)}" ${f.label === selectedFormation ? 'selected' : ''}>${escapeHtml(f.label)}</option>`
+        ).join('');
+
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'litho-row bg-slate-950 border-2 border-slate-800 rounded-xl p-3 space-y-2.5';
+        rowDiv.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="layer-badge text-xs font-mono font-extrabold text-emerald-400">LAYER #${layerIndex}</span>
+            <button type="button" class="remove-layer-btn btn-tactile min-h-[38px] px-3 py-1 rounded-lg bg-red-500/15 text-red-400 hover:bg-red-500/25 text-xs font-bold">
+              Remove
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">From (ft)</label>
+              <input type="number" step="0.5" value="${escapeHtml(String(suggestedFrom))}" placeholder="0" class="litho-from w-full min-h-[46px] px-3 py-2.5 bg-slate-900 border border-slate-700 focus:border-emerald-500 rounded-lg text-sm font-mono font-bold text-white outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">To (ft)</label>
+              <input type="number" step="0.5" value="${preset && preset.to !== undefined ? escapeHtml(String(preset.to)) : ''}" placeholder="Depth ft" class="litho-to w-full min-h-[46px] px-3 py-2.5 bg-slate-900 border border-slate-700 focus:border-emerald-500 rounded-lg text-sm font-mono font-bold text-white outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">Formation Type</label>
+            <select class="litho-formation w-full min-h-[46px] px-3 py-2.5 bg-slate-900 border border-slate-700 focus:border-emerald-500 rounded-lg text-sm font-semibold text-white outline-none">
+              ${optionsHtml}
+            </select>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" value="${preset && preset.notes ? escapeHtml(preset.notes) : ''}" placeholder="Cuttings, color, hardness description..." class="litho-notes flex-1 min-h-[46px] px-3 py-2.5 bg-slate-900 border border-slate-700 focus:border-emerald-500 rounded-lg text-sm text-white placeholder-slate-600 outline-none" />
+            <label class="btn-tactile min-h-[46px] cursor-pointer flex items-center gap-2 px-3.5 py-2.5 rounded-lg border ${isWater ? 'bg-sky-500/20 border-sky-500 text-sky-300' : 'bg-slate-900 border-slate-700 text-slate-300'} text-xs font-extrabold shrink-0 select-none">
+              <input type="checkbox" class="litho-water accent-sky-400 w-4 h-4" ${isWater ? 'checked' : ''} />
+              <span>Water-Bearing Zone</span>
+            </label>
+          </div>
+        `;
+
+        const waterCheckbox = rowDiv.querySelector('.litho-water');
+        const waterLabel = waterCheckbox.parentElement;
+        waterCheckbox.addEventListener('change', () => {
+          waterLabel.className = waterCheckbox.checked
+            ? 'btn-tactile min-h-[46px] cursor-pointer flex items-center gap-2 px-3.5 py-2.5 rounded-lg border bg-sky-500/20 border-sky-500 text-sky-300 text-xs font-extrabold shrink-0 select-none'
+            : 'btn-tactile min-h-[46px] cursor-pointer flex items-center gap-2 px-3.5 py-2.5 rounded-lg border bg-slate-900 border-slate-700 text-slate-300 text-xs font-extrabold shrink-0 select-none';
+        });
+
+        rowDiv.querySelector('.remove-layer-btn').addEventListener('click', () => {
+          rowDiv.remove();
+          renumberLithologyLayers();
+        });
+
+        lithologyContainer.appendChild(rowDiv);
+      }
+
+      function renumberLithologyLayers() {
+        lithologyContainer.querySelectorAll('.litho-row').forEach((row, idx) => {
+          row.querySelector('.layer-badge').textContent = `LAYER #${idx + 1}`;
+        });
+      }
+
+      /**
+       * Save New or Updated Completion Report Log
+       */
+      function handleFormSubmit(e) {
+        e.preventDefault();
+
+        const existingId = document.getElementById('entry-id').value;
+        const ownerName = document.getElementById('field-owner').value.trim();
+        const address = document.getElementById('field-address').value.trim();
+        const city = document.getElementById('field-city').value.trim();
+        const county = document.getElementById('field-county').value.trim();
+        const boreholeDepth = parseFloat(document.getElementById('field-borehole-depth').value);
+        const completedDepth = parseFloat(document.getElementById('field-completed-depth').value);
+
+        if (!ownerName || !address || !county || isNaN(boreholeDepth)) {
+          showToast('Please fill in Owner, Address, County, and Borehole Depth.', 'error');
+          return;
+        }
+
+        const effectiveDepth = isNaN(completedDepth) ? boreholeDepth : completedDepth;
+
+        // Collect Lithology
+        const lithology = [];
+        lithologyContainer.querySelectorAll('.litho-row').forEach(row => {
+          const fromVal = parseFloat(row.querySelector('.litho-from').value);
+          const toVal = parseFloat(row.querySelector('.litho-to').value);
+          const formation = row.querySelector('.litho-formation').value;
+          const notes = row.querySelector('.litho-notes').value.trim();
+          const waterBearing = row.querySelector('.litho-water').checked;
+
+          if (!isNaN(fromVal) || !isNaN(toVal) || notes) {
+            lithology.push({
+              from: isNaN(fromVal) ? 0 : fromVal,
+              to: isNaN(toVal) ? effectiveDepth : toVal,
+              formation,
+              notes,
+              waterBearing
+            });
+          }
+        });
+
+        const swl = parseFloatOrNull(document.getElementById('field-swl').value);
+        const pwl = parseFloatOrNull(document.getElementById('field-pwl').value);
+        const drawdown = (swl !== null && pwl !== null) ? Number(Math.max(0, pwl - swl).toFixed(1)) : null;
+
+        const record = {
+          id: existingId || `wcr-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          isSample: false,
+          reportStatus: document.getElementById('field-report-status').value,
+          filingDate: document.getElementById('field-filing-date').value,
+          workType: document.getElementById('field-work-type').value,
+          wellUse: document.getElementById('field-well-use').value,
+          drillingMethod: document.getElementById('field-drilling-method').value,
+          permitNumber: document.getElementById('field-permit').value.trim(),
+          wellTag: document.getElementById('field-well-tag').value.trim(),
+          startDate: document.getElementById('field-start-date').value,
+          completionDate: document.getElementById('field-date').value,
+          ownerName,
+          ownerContact: document.getElementById('field-owner-contact').value.trim(),
+          address,
+          city,
+          county,
+          state: document.getElementById('field-state').value.trim().toUpperCase() || 'FL',
+          parcelId: document.getElementById('field-parcel').value.trim(),
+          str: document.getElementById('field-str').value.trim(),
+          gps: document.getElementById('field-gps').value.trim(),
+          surfaceElevation: parseFloatOrNull(document.getElementById('field-elevation').value),
+
+          boreholeDepth,
+          completedDepth: effectiveDepth,
+          boreholeDiameter: document.getElementById('field-borehole-dia').value.trim(),
+          casingDiameter: document.getElementById('field-casing-dia').value.trim(),
+          casingMaterial: document.getElementById('field-casing-mat').value,
+          casingFrom: parseFloatOrNull(document.getElementById('field-casing-from').value) ?? 0,
+          casingTo: parseFloatOrNull(document.getElementById('field-casing-to').value),
+          stickUp: parseFloatOrNull(document.getElementById('field-stickup').value),
+          shoePitlessNotes: document.getElementById('field-shoe-pitless').value.trim(),
+          linerFrom: parseFloatOrNull(document.getElementById('field-liner-from').value),
+          linerTo: parseFloatOrNull(document.getElementById('field-liner-to').value),
+          linerDiameter: document.getElementById('field-liner-dia').value.trim(),
+          linerMaterial: document.getElementById('field-liner-mat').value.trim(),
+
+          completionType: document.getElementById('field-completion-type').value,
+          screenMaterial: document.getElementById('field-screen-mat').value,
+          screenFrom: parseFloatOrNull(document.getElementById('field-screen-from').value),
+          screenTo: parseFloatOrNull(document.getElementById('field-screen-to').value),
+          screenDiameter: document.getElementById('field-screen-dia').value.trim(),
+          screenSlot: document.getElementById('field-screen-slot').value.trim(),
+          packFrom: parseFloatOrNull(document.getElementById('field-pack-from').value),
+          packTo: parseFloatOrNull(document.getElementById('field-pack-to').value),
+          packType: document.getElementById('field-pack-type').value.trim(),
+          packAmount: document.getElementById('field-pack-amount').value.trim(),
+
+          groutMaterial: document.getElementById('field-grout-mat').value,
+          groutMethod: document.getElementById('field-grout-method').value,
+          groutFrom: parseFloatOrNull(document.getElementById('field-grout-from').value) ?? 0,
+          groutTo: parseFloatOrNull(document.getElementById('field-grout-to').value),
+          groutBags: document.getElementById('field-grout-bags').value.trim(),
+          sanitarySeal: document.getElementById('chk-sanitary-seal').checked,
+          concretePad: document.getElementById('chk-concrete-pad').checked,
+          bollards: document.getElementById('chk-bollards').checked,
+
+          staticWaterLevel: swl,
+          pumpingWaterLevel: pwl,
+          drawdown,
+          artesianHead: document.getElementById('field-artesian').value.trim(),
+          testRateGpm: parseFloatOrNull(document.getElementById('field-yield').value),
+          testDurationHrs: parseFloatOrNull(document.getElementById('field-test-duration').value),
+          testMethod: document.getElementById('field-test-method').value,
+          waterQualityNotes: document.getElementById('field-water-quality').value.trim(),
+
+          rigId: document.getElementById('field-rig-id').value.trim(),
+          crewNames: document.getElementById('field-crew').value.trim(),
+          licenseNumber: document.getElementById('field-license-num').value.trim(),
+          chlorinated: document.getElementById('chk-chlorinated').checked,
+          notes: document.getElementById('field-notes').value.trim(),
+          lithology
+        };
+
+        if (existingId) {
+          const idx = wellLogs.findIndex(item => item.id === existingId);
+          if (idx !== -1) {
+            wellLogs[idx] = record;
+          } else {
+            wellLogs.unshift(record);
+          }
+          showToast('Well completion log updated!', 'success');
+        } else {
+          wellLogs.unshift(record);
+          showToast('Well completion log saved offline!', 'success');
+        }
+
+        saveLogs();
+        closeFormModal();
+        renderAll();
+
+        if (currentDetailId === record.id && !detailModal.classList.contains('hidden')) {
+          openDetailModal(record.id);
+        }
+      }
+
+      /**
+       * Open Well Detail Sheet with Visual Column, Quick Status Toggle, Copy & Print PDF
+       */
+      function openDetailModal(logId) {
+        const log = wellLogs.find(l => l.id === logId);
+        if (!log) return;
+
+        currentDetailId = logId;
+        const isFiled = log.reportStatus === 'Report Filed';
+        const td = log.completedDepth ?? log.boreholeDepth ?? 0;
+
+        const sanitaryItems = [
+          log.sanitarySeal ? 'Sanitary Cap/Seal' : null,
+          log.concretePad ? 'Concrete Pad' : null,
+          log.bollards ? 'Protective Bollards' : null
+        ].filter(Boolean).join(', ') || 'None noted';
+
+        detailContent.innerHTML = `
+          <!-- Header & Primary Report Actions -->
+          <div class="print-card bg-slate-900 border-2 border-slate-800 rounded-2xl p-4 space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-extrabold px-3 py-1 rounded-lg border ${isFiled ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border-amber-500/40'}">
+                  ${escapeHtml(log.reportStatus || 'Report Pending')}
+                </span>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                  ${escapeHtml(log.workType)} • ${escapeHtml(log.wellUse)}
+                </span>
+              </div>
+              <span class="text-xs font-mono font-bold text-slate-400 print-text-muted">
+                Completed: <strong class="text-white print-text-dark">${escapeHtml(log.completionDate || 'N/A')}</strong>
+              </span>
+            </div>
+
+            <div>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-white print-text-dark">${escapeHtml(log.ownerName)}</h2>
+              <p class="text-sm text-slate-300 print-text-dark mt-0.5">
+                ${escapeHtml(log.address)}${log.city ? `, ${escapeHtml(log.city)}` : ''}, ${escapeHtml(log.county)} County, ${escapeHtml(log.state || 'FL')}
+              </p>
+              <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs font-mono text-slate-400 print-text-muted mt-1.5">
+                ${log.permitNumber ? `<span>Permit: <strong class="text-slate-200 print-text-dark">${escapeHtml(log.permitNumber)}</strong></span>` : ''}
+                ${log.wellTag ? `<span>Tag: <strong class="text-slate-200 print-text-dark">${escapeHtml(log.wellTag)}</strong></span>` : ''}
+                ${log.parcelId ? `<span>Parcel: <strong class="text-slate-200 print-text-dark">${escapeHtml(log.parcelId)}</strong></span>` : ''}
+                ${log.str ? `<span>S/T/R: <strong class="text-slate-200 print-text-dark">${escapeHtml(log.str)}</strong></span>` : ''}
+                ${log.gps ? `<span class="text-sky-400 print-text-dark">GPS: ${escapeHtml(log.gps)}</span>` : ''}
+                ${log.surfaceElevation !== null && log.surfaceElevation !== undefined ? `<span>Elev: ${log.surfaceElevation} ft</span>` : ''}
+              </div>
+            </div>
+
+            <!-- Action Buttons (Hidden when printing) -->
+            <div class="no-print grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+              <button id="toggle-filed-btn" type="button" class="btn-tactile min-h-[48px] py-3 px-3 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5 border-2 transition ${isFiled ? 'bg-slate-800 border-slate-700 text-amber-300' : 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'}">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>${isFiled ? 'Reopen as Pending' : 'Mark Report Filed'}</span>
+              </button>
+
+              <button id="copy-report-btn" type="button" class="btn-tactile min-h-[48px] py-3 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-md transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
+                </svg>
+                <span>Copy Completion Report</span>
+              </button>
+
+              <button id="print-pdf-btn" type="button" class="btn-tactile min-h-[48px] py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-extrabold text-xs flex items-center justify-center gap-1.5 transition">
+                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z" />
+                </svg>
+                <span>Print / Save PDF Report</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Construction & Casing Specs -->
+          <div class="print-card bg-slate-900 border-2 border-slate-800 rounded-2xl p-4 space-y-3">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-400 print-text-dark">Construction, Casing & Screen Specifications</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+              <div class="print-subcard bg-slate-950 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 print-text-muted block">Borehole / Completed</span>
+                <span class="font-mono font-extrabold text-amber-400 print-text-dark text-sm mt-0.5 block">${escapeHtml(String(log.boreholeDepth))} ft / ${escapeHtml(String(td))} ft</span>
+              </div>
+              <div class="print-subcard bg-slate-950 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 print-text-muted block">Drilling Method</span>
+                <span class="font-bold text-white print-text-dark text-sm mt-0.5 block">${escapeHtml(log.drillingMethod || 'N/A')}</span>
+              </div>
+              <div class="print-subcard bg-slate-950 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 print-text-muted block">Borehole Dia.</span>
+                <span class="font-mono font-bold text-white print-text-dark text-sm mt-0.5 block">${escapeHtml(log.boreholeDiameter || 'N/A')}</span>
+              </div>
+              <div class="print-subcard bg-slate-950 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 print-text-muted block">Primary Casing</span>
+                <span class="font-mono font-bold text-white print-text-dark text-sm mt-0.5 block">${escapeHtml(String(log.casingDiameter))}" ${escapeHtml(log.casingMaterial || '')}</span>
+              </div>
+              <div class="print-subcard bg-slate-950 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 print-text-muted block">Casing Interval</span>
+                <span class="font-mono font-bold text-white print-text-dark text-sm mt-0.5 block">${log.casingFrom ?? 0}–${log.casingTo ?? 'N/A'} ft (${log.stickUp ? `+${log.stickUp}" stick-up` : 'no stick-up'})</span>
+              </div>
+              <div class="print-subcard bg-slate-950 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 print-text-muted block">Screen / Open-Hole</span>
+                <span class="font-mono font-bold text-white print-text-dark text-sm mt-0.5 block">
+                  ${escapeHtml(log.completionType || 'Open Hole')}: ${(log.screenFrom !== null && log.screenTo !== null) ? `${log.screenFrom}–${log.screenTo} ft` : 'N/A'}
+                </span>
+              </div>
+            </div>
+
+            ${(log.linerFrom !== null && log.linerTo !== null) ? `
+              <div class="print-subcard bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs">
+                <span class="text-slate-400 print-text-muted">Liner / Telescoping Casing:</span>
+                <strong class="font-mono text-white print-text-dark ml-1">${escapeHtml(log.linerDiameter || '')}" ${escapeHtml(log.linerMaterial || '')} (${log.linerFrom}–${log.linerTo} ft)</strong>
+              </div>
+            ` : ''}
+
+            ${(log.packFrom !== null && log.packTo !== null) ? `
+              <div class="print-subcard bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs">
+                <span class="text-slate-400 print-text-muted">Filter Pack:</span>
+                <strong class="font-mono text-white print-text-dark ml-1">${log.packFrom}–${log.packTo} ft • ${escapeHtml(log.packType || '')} (${escapeHtml(log.packAmount || '')})</strong>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Annular Seal & Yield Data -->
+          <div class="print-card bg-slate-900 border-2 border-slate-800 rounded-2xl p-4 space-y-3">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-sky-400 print-text-dark">Annular Grout Seal & Yield Test</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div class="print-subcard bg-slate-950 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 print-text-muted block">Grout / Seal Interval & Material</span>
+                <span class="font-bold text-white print-text-dark mt-0.5 block">${log.groutFrom ?? 0}–${log.groutTo ?? 'N/A'} ft • ${escapeHtml(log.groutMaterial || 'N/A')}</span>
+                <span class="text-slate-400 print-text-muted block mt-0.5">Method: ${escapeHtml(log.groutMethod || 'N/A')} | Bags: ${escapeHtml(log.groutBags || 'N/A')}</span>
+              </div>
+              <div class="print-subcard bg-slate-950 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 print-text-muted block">Sanitary & Disinfection</span>
+                <span class="font-bold text-white print-text-dark mt-0.5 block">${escapeHtml(sanitaryItems)}</span>
+                <span class="text-emerald-400 print-text-dark font-semibold block mt-0.5">Chlorinated: ${log.chlorinated ? 'Yes' : 'No'}</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+              <div class="print-subcard bg-slate-950 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 print-text-muted block">Static Water Level</span>
+                <span class="font-mono font-extrabold text-sky-400 print-text-dark text-sm mt-0.5 block">${log.staticWaterLevel !== null && log.staticWaterLevel !== undefined ? `${log.staticWaterLevel} ft` : 'N/A'}</span>
+              </div>
+              <div class="print-subcard bg-slate-950 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 print-text-muted block">Pumping Level</span>
+                <span class="font-mono font-extrabold text-sky-400 print-text-dark text-sm mt-0.5 block">${log.pumpingWaterLevel !== null && log.pumpingWaterLevel !== undefined ? `${log.pumpingWaterLevel} ft` : 'N/A'}</span>
+              </div>
+              <div class="print-subcard bg-slate-950 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 print-text-muted block">Drawdown</span>
+                <span class="font-mono font-extrabold text-amber-300 print-text-dark text-sm mt-0.5 block">${log.drawdown !== null && log.drawdown !== undefined ? `${log.drawdown} ft` : 'N/A'}</span>
+              </div>
+              <div class="print-subcard bg-slate-950 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 print-text-muted block">Test Yield (${escapeHtml(log.testDurationHrs ? `${log.testDurationHrs}h` : 'Test')})</span>
+                <span class="font-mono font-extrabold text-emerald-400 print-text-dark text-sm mt-0.5 block">${log.testRateGpm !== null && log.testRateGpm !== undefined ? `${log.testRateGpm} GPM` : 'N/A'}</span>
+              </div>
+            </div>
+
+            ${log.waterQualityNotes ? `
+              <div class="print-subcard bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs">
+                <span class="text-slate-400 print-text-muted">Water Quality:</span>
+                <span class="text-slate-200 print-text-dark font-semibold ml-1">${escapeHtml(log.waterQualityNotes)}</span>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Proportional Visual Wellbore, Casing, Grout, Screen & Lithology Column -->
+          <div class="print-card bg-slate-900 border-2 border-slate-800 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 print-text-dark">Wellbore Schematic & Lithology Column</h3>
+              <span class="text-[11px] font-mono text-slate-400 print-text-muted">0 ft → ${escapeHtml(String(td))} ft TD</span>
+            </div>
+            ${renderVisualWellboreColumn(log)}
+          </div>
+
+          <!-- Crew, Equipment & Field Notes -->
+          <div class="print-card bg-slate-900 border-2 border-slate-800 rounded-2xl p-4 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 print-text-dark">Crew, Equipment & Report Remarks</h3>
+              <div class="flex flex-wrap gap-2 text-[11px] font-mono text-slate-300 print-text-muted">
+                ${log.rigId ? `<span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700">Rig: ${escapeHtml(log.rigId)}</span>` : ''}
+                ${log.crewNames ? `<span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700">Crew: ${escapeHtml(log.crewNames)}</span>` : ''}
+                ${log.licenseNumber ? `<span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700">Lic: ${escapeHtml(log.licenseNumber)}</span>` : ''}
+              </div>
+            </div>
+            <p class="text-sm text-slate-300 print-text-dark leading-relaxed whitespace-pre-line">${escapeHtml(log.notes || 'No additional remarks recorded.')}</p>
+          </div>
+        `;
+
+        // Bind Detail Sheet Action Buttons
+        document.getElementById('toggle-filed-btn').addEventListener('click', () => {
+          const nextStatus = log.reportStatus === 'Report Filed' ? 'Report Pending' : 'Report Filed';
+          log.reportStatus = nextStatus;
+          if (nextStatus === 'Report Filed' && !log.filingDate) {
+            log.filingDate = new Date().toISOString().split('T')[0];
+          }
+          saveLogs();
+          renderAll();
+          openDetailModal(log.id);
+          showToast(`Status updated to ${nextStatus}`, 'success');
+        });
+
+        document.getElementById('copy-report-btn').addEventListener('click', () => {
+          copyFormattedReport(log);
+        });
+
+        document.getElementById('print-pdf-btn').addEventListener('click', () => {
+          window.print();
+        });
+
+        detailModal.classList.remove('hidden');
+        detailModal.classList.add('flex');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeDetailModal() {
+        detailModal.classList.add('hidden');
+        detailModal.classList.remove('flex');
+        document.body.style.overflow = '';
+        currentDetailId = null;
+      }
+
+      /**
+       * Render proportional Wellbore (Grout + Casing + Screen + SWL) & Lithology Column
+       */
+      function renderVisualWellboreColumn(log) {
+        const td = Math.max(parseFloat(log.completedDepth ?? log.boreholeDepth) || 100, 1);
+        const casingTo = parseFloat(log.casingTo) || 0;
+        const groutTo = parseFloat(log.groutTo) || 0;
+        const screenFrom = parseFloat(log.screenFrom);
+        const screenTo = parseFloat(log.screenTo);
+        const swl = parseFloat(log.staticWaterLevel);
+
+        const layers = Array.isArray(log.lithology) && log.lithology.length > 0
+          ? log.lithology
+          : [{ from: 0, to: td, formation: 'Unlogged Strata', notes: 'No formation intervals entered', waterBearing: false }];
+
+        const casingPct = Math.min(100, Math.max(0, (casingTo / td) * 100));
+        const groutPct = Math.min(100, Math.max(0, (groutTo / td) * 100));
+        const swlPct = !isNaN(swl) ? Math.min(100, Math.max(0, (swl / td) * 100)) : null;
+
+        let screenTopPct = null;
+        let screenHeightPct = null;
+        if (!isNaN(screenFrom) && !isNaN(screenTo) && screenTo > screenFrom) {
+          screenTopPct = Math.min(100, Math.max(0, (screenFrom / td) * 100));
+          screenHeightPct = Math.min(100 - screenTopPct, ((screenTo - screenFrom) / td) * 100);
+        }
+
+        const layersHtml = layers.map(layer => {
+          const from = parseFloat(layer.from) || 0;
+          const to = parseFloat(layer.to) || td;
+          const thickness = Math.max(to - from, 1);
+          const heightPct = Math.max(12, (thickness / td) * 100);
+          const meta = FORMATION_TYPES.find(f => f.label === layer.formation) || { color: '#334155', text: '#f8fafc' };
+
+          return `
+            <div style="min-height: 54px; flex-grow: ${heightPct}; background-color: ${meta.color}; color: ${meta.text};"
+                 class="relative px-3 py-2 border-b border-slate-950/40 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-extrabold text-xs leading-tight flex items-center gap-1.5">
+                  <span>${escapeHtml(layer.formation)}</span>
+                  ${layer.waterBearing ? `<span class="px-1.5 py-0.2 rounded bg-sky-950/85 text-sky-300 text-[10px] font-mono">H₂O</span>` : ''}
+                </div>
+                ${layer.notes ? `<div class="text-[11px] opacity-90 truncate mt-0.5">${escapeHtml(layer.notes)}</div>` : ''}
+              </div>
+              <div class="font-mono font-extrabold text-xs shrink-0 px-2 py-0.5 rounded bg-black/30 text-white">
+                ${from}'–${to}'
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="grid grid-cols-[78px_1fr] gap-3 items-stretch bg-slate-950 p-3 rounded-xl border border-slate-800">
+            <!-- Left Side: Wellbore Grout, Casing, Screen & Static Water Level -->
+            <div class="relative bg-slate-900 rounded-lg border border-slate-700 overflow-hidden flex flex-col items-center py-2">
+              <span class="text-[9px] font-mono font-bold text-slate-400 uppercase mb-1">Wellbore</span>
+              <div class="relative w-11 flex-1 bg-slate-800/80 border-x border-dashed border-slate-600 flex justify-center">
+                <!-- Annular Grout Seal Sleeve -->
+                ${groutTo > 0 ? `
+                  <div style="height: ${groutPct}%;" class="absolute inset-x-0 top-0 bg-amber-500/35 border-b border-amber-400"></div>
+                ` : ''}
+
+                <!-- Solid Casing Pipe -->
+                ${casingTo > 0 ? `
+                  <div style="height: ${casingPct}%;" class="relative z-10 w-6 bg-slate-200 border-x-2 border-slate-900 flex items-end justify-center">
+                    <span class="text-[8px] font-mono font-extrabold text-slate-950 bg-amber-400 px-1 rounded-t leading-tight">${casingTo}'</span>
+                  </div>
+                ` : ''}
+
+                <!-- Screen / Open Hole Interval -->
+                ${screenTopPct !== null ? `
+                  <div style="top: ${screenTopPct}%; height: ${screenHeightPct}%;" class="absolute z-10 w-6 border-x-2 border-dashed border-sky-400 bg-sky-500/20"></div>
+                ` : ''}
+
+                <!-- Static Water Level Marker -->
+                ${swlPct !== null ? `
+                  <div style="top: ${swlPct}%;" class="absolute z-20 inset-x-0 border-t-2 border-sky-400 flex justify-center">
+                    <span class="text-[8px] font-mono font-bold text-sky-200 bg-slate-950/95 px-1 -mt-2.5 rounded border border-sky-500/40">SWL ${swl}'</span>
+                  </div>
+                ` : ''}
+              </div>
+              <span class="text-[9px] font-mono font-bold text-amber-400 mt-1">TD ${td}'</span>
+            </div>
+
+            <!-- Right Side: Proportional Lithology Strata Stack -->
+            <div class="rounded-lg overflow-hidden border border-slate-700 flex flex-col">
+              ${layersHtml}
+            </div>
+          </div>
+        `;
+      }
+
+      /**
+       * Copy Clean Structured Plain-Text Completion Report to Clipboard
+       */
+      function copyFormattedReport(log) {
+        const lines = [
+          `====================================================`,
+          `WATER WELL COMPLETION REPORT & DRILL LOG`,
+          `Status: ${log.reportStatus || 'Report Pending'}${log.filingDate ? ` (Filed: ${log.filingDate})` : ''}`,
+          `====================================================`,
+          `1. PERMIT, OWNER & LOCATION`,
+          `Work Type: ${log.workType} | Well Use: ${log.wellUse}`,
+          `Drilling Method: ${log.drillingMethod || 'N/A'}`,
+          `Permit #: ${log.permitNumber || 'N/A'} | Well Tag #: ${log.wellTag || 'N/A'}`,
+          `Start Date: ${log.startDate || 'N/A'} | Completion Date: ${log.completionDate || 'N/A'}`,
+          `Property Owner: ${log.ownerName}${log.ownerContact ? ` (${log.ownerContact})` : ''}`,
+          `Job Address: ${log.address}${log.city ? `, ${log.city}` : ''}, ${log.county} County, ${log.state || 'FL'}`,
+          `Parcel / Tax ID: ${log.parcelId || 'N/A'} | S/T/R: ${log.str || 'N/A'}`,
+          `GPS Coordinates: ${log.gps || 'N/A'} | Surface Elevation: ${log.surfaceElevation ?? 'N/A'} ft`,
+          ``,
+          `2. BOREHOLE, CASING & LINER`,
+          `Borehole Depth: ${log.boreholeDepth} ft | Completed Depth: ${log.completedDepth} ft`,
+          `Borehole Diameter: ${log.boreholeDiameter || 'N/A'}`,
+          `Primary Casing: ${log.casingDiameter}" ${log.casingMaterial || ''} (${log.casingFrom ?? 0} to ${log.casingTo ?? 'N/A'} ft)`,
+          `Stick-Up Above Grade: ${log.stickUp ?? 'N/A'} in`,
+          log.shoePitlessNotes ? `Shoe / Pitless / Joint Notes: ${log.shoePitlessNotes}` : null,
+          (log.linerFrom !== null && log.linerTo !== null) ? `Liner: ${log.linerDiameter}" ${log.linerMaterial} (${log.linerFrom} to ${log.linerTo} ft)` : null,
+          ``,
+          `3. SCREEN, FILTER PACK & OPEN-HOLE`,
+          `Completion Type: ${log.completionType || 'Open Hole'} (${log.screenMaterial || 'N/A'})`,
+          `Interval: ${(log.screenFrom !== null && log.screenTo !== null) ? `${log.screenFrom} to ${log.screenTo} ft` : 'N/A'} | Dia: ${log.screenDiameter || 'N/A'} | Slot: ${log.screenSlot || 'N/A'}`,
+          (log.packFrom !== null && log.packTo !== null) ? `Filter Pack: ${log.packFrom} to ${log.packTo} ft (${log.packType}, ${log.packAmount})` : null,
+          ``,
+          `4. ANNULAR SEAL, GROUT & SANITARY PROTECTION`,
+          `Grout Material: ${log.groutMaterial || 'N/A'} | Method: ${log.groutMethod || 'N/A'}`,
+          `Grout Interval: ${log.groutFrom ?? 0} to ${log.groutTo ?? 'N/A'} ft | Bags Used: ${log.groutBags || 'N/A'}`,
+          `Sanitary Seal: ${log.sanitarySeal ? 'Yes' : 'No'} | Concrete Pad: ${log.concretePad ? 'Yes' : 'No'} | Bollards: ${log.bollards ? 'Yes' : 'No'}`,
+          ``,
+          `5. WATER LEVEL & YIELD TEST`,
+          `Static Water Level: ${log.staticWaterLevel ?? 'N/A'} ft | Pumping Level: ${log.pumpingWaterLevel ?? 'N/A'} ft | Drawdown: ${log.drawdown ?? 'N/A'} ft`,
+          `Artesian Head: ${log.artesianHead || 'N/A'}`,
+          `Test Pumping Rate: ${log.testRateGpm ?? 'N/A'} GPM | Duration: ${log.testDurationHrs ?? 'N/A'} hrs | Method: ${log.testMethod || 'N/A'}`,
+          `Water Quality: ${log.waterQualityNotes || 'N/A'}`,
+          ``,
+          `6. LITHOLOGY / FORMATION LOG`,
+          ...(log.lithology || []).map(l => `• ${l.from}–${l.to} ft: ${l.formation}${l.waterBearing ? ' [Water-Bearing]' : ''}${l.notes ? ` — ${l.notes}` : ''}`),
+          ``,
+          `7. CREW, EQUIPMENT & REMARKS`,
+          `Rig ID: ${log.rigId || 'N/A'} | Crew: ${log.crewNames || 'N/A'} | Contractor Lic #: ${log.licenseNumber || 'N/A'}`,
+          `Disinfected / Chlorinated: ${log.chlorinated ? 'Yes' : 'No'}`,
+          log.notes ? `Remarks: ${log.notes}` : null
+        ].filter(item => item !== null);
+
+        const text = lines.join('\n');
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+
+        try {
+          const ok = document.execCommand('copy');
+          if (ok) {
+            showToast('Formatted Completion Report copied to clipboard!', 'success');
+          } else {
+            showToast('Unable to copy automatically.', 'error');
+          }
+        } catch (err) {
+          showToast('Copy failed on this browser.', 'error');
+        } finally {
+          document.body.removeChild(textarea);
+        }
+      }
+
+      /**
+       * Export All Well Completion Records to CSV
+       */
+      function exportAllCsv() {
+        if (wellLogs.length === 0) {
+          showToast('No well logs available to export.', 'error');
+          return;
+        }
+
+        const headers = [
+          'Report Status',
+          'Filing Date',
+          'Completion Date',
+          'Work Type',
+          'Well Use',
+          'Drilling Method',
+          'Permit Number',
+          'Well Tag #',
+          'Property Owner',
+          'Address',
+          'City',
+          'County',
+          'State',
+          'Parcel ID',
+          'Section/Township/Range',
+          'GPS',
+          'Borehole Depth (ft)',
+          'Completed Depth (ft)',
+          'Casing Diameter (in)',
+          'Casing Material',
+          'Casing From-To (ft)',
+          'Completion Type',
+          'Screen/Open Interval (ft)',
+          'Grout Material',
+          'Grout Interval (ft)',
+          'Grout Bags',
+          'Static Water Level (ft)',
+          'Pumping Water Level (ft)',
+          'Drawdown (ft)',
+          'Test Rate (GPM)',
+          'Test Duration (hrs)',
+          'Rig ID',
+          'Crew',
+          'Contractor License #'
+        ];
+
+        const rows = wellLogs.map(log => [
+          log.reportStatus || 'Report Pending',
+          log.filingDate || '',
+          log.completionDate || '',
+          log.workType || '',
+          log.wellUse || '',
+          log.drillingMethod || '',
+          log.permitNumber || '',
+          log.wellTag || '',
+          log.ownerName || '',
+          log.address || '',
+          log.city || '',
+          log.county || '',
+          log.state || 'FL',
+          log.parcelId || '',
+          log.str || '',
+          log.gps || '',
+          log.boreholeDepth ?? '',
+          log.completedDepth ?? '',
+          log.casingDiameter || '',
+          log.casingMaterial || '',
+          `${log.casingFrom ?? 0}-${log.casingTo ?? ''}`,
+          log.completionType || '',
+          (log.screenFrom !== null && log.screenTo !== null) ? `${log.screenFrom}-${log.screenTo}` : '',
+          log.groutMaterial || '',
+          `${log.groutFrom ?? 0}-${log.groutTo ?? ''}`,
+          log.groutBags || '',
+          log.staticWaterLevel ?? '',
+          log.pumpingWaterLevel ?? '',
+          log.drawdown ?? '',
+          log.testRateGpm ?? '',
+          log.testDurationHrs ?? '',
+          log.rigId || '',
+          log.crewNames || '',
+          log.licenseNumber || ''
+        ]);
+
+        const csvContent = [headers, ...rows]
+          .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+          .join('\r\n');
+
+        const dateStamp = new Date().toISOString().split('T')[0];
+        triggerFileDownload(csvContent, `Well_Completion_Logs_${dateStamp}.csv`, 'text/csv;charset=utf-8;');
+        showToast('All Well Completion Logs exported to CSV!', 'success');
+      }
+
+      /**
+       * Export Full JSON Backup
+       */
+      function exportJsonBackup() {
+        const payload = {
+          app: 'Well Completion & Drill Log',
+          storageKey: STORAGE_KEY,
+          exportedAt: new Date().toISOString(),
+          count: wellLogs.length,
+          logs: wellLogs
+        };
+        const dateStamp = new Date().toISOString().split('T')[0];
+        triggerFileDownload(JSON.stringify(payload, null, 2), `Well_Completion_Backup_${dateStamp}.json`, 'application/json');
+        showToast('JSON backup file downloaded!', 'success');
+      }
+
+      /**
+       * Restore JSON Backup
+       */
+      function handleJsonRestore(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            const incoming = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.logs) ? parsed.logs : null);
+
+            if (!incoming) {
+              showToast('Invalid JSON backup format.', 'error');
+              return;
+            }
+
+            openConfirmDialog(
+              'Restore JSON Backup?',
+              `Replace your current ${wellLogs.length} well record(s) with ${incoming.length} record(s) from this backup file?`,
+              () => {
+                wellLogs = incoming;
+                saveLogs();
+                renderAll();
+                showToast(`Restored ${wellLogs.length} well log(s)!`, 'success');
+              }
+            );
+          } catch (err) {
+            showToast('Could not read JSON file.', 'error');
+          } finally {
+            event.target.value = '';
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      /**
+       * Grab Current Device GPS Coordinates
+       */
+      function grabCurrentGps() {
+        if (!navigator.geolocation) {
+          showToast('GPS Geolocation not supported on this browser.', 'error');
+          return;
+        }
+
+        const label = document.getElementById('grab-gps-label');
+        const orig = label.textContent;
+        label.textContent = 'Locating...';
+
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const lat = pos.coords.latitude.toFixed(5);
+            const lon = pos.coords.longitude.toFixed(5);
+            document.getElementById('field-gps').value = `${lat}, ${lon}`;
+            label.textContent = orig;
+            showToast(`GPS locked: ${lat}, ${lon}`, 'success');
+          },
+          () => {
+            label.textContent = orig;
+            showToast('Unable to get GPS fix. Check Location permissions.', 'error');
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        );
+      }
+
+      function bindEvents() {
+        document.getElementById('open-new-log-btn').addEventListener('click', () => openFormModal(null));
+        document.getElementById('close-form-btn').addEventListener('click', closeFormModal);
+        document.getElementById('header-save-btn').addEventListener('click', () => drillLogForm.requestSubmit());
+        drillLogForm.addEventListener('submit', handleFormSubmit);
+
+        // Status Toggle Buttons
+        document.querySelectorAll('.status-toggle-btn').forEach(btn => {
+          btn.addEventListener('click', () => setReportStatusSelection(btn.dataset.status));
+        });
+
+        // County & Casing Diameter Pills
+        document.querySelectorAll('.county-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.getElementById('field-county').value = btn.dataset.county;
+          });
+        });
+        document.querySelectorAll('.dia-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.getElementById('field-casing-dia').value = btn.dataset.dia;
+          });
+        });
+
+        // Auto-sync Completed Depth if blank when Borehole Depth is entered
+        document.getElementById('field-borehole-depth').addEventListener('change', (e) => {
+          const compInput = document.getElementById('field-completed-depth');
+          if (!compInput.value) compInput.value = e.target.value;
+        });
+
+        // Auto-calculate Drawdown
+        document.getElementById('field-swl').addEventListener('input', recalculateDrawdown);
+        document.getElementById('field-pwl').addEventListener('input', recalculateDrawdown);
+
+        // GPS & Lithology Layer Buttons
+        document.getElementById('grab-gps-btn').addEventListener('click', grabCurrentGps);
+        document.getElementById('add-layer-btn').addEventListener('click', () => addLithologyLayerRow());
+        document.getElementById('add-layer-bottom-btn').addEventListener('click', () => addLithologyLayerRow());
+
+        // Search & Filter Pills
+        searchInput.addEventListener('input', () => {
+          searchQuery = searchInput.value;
+          clearSearchBtn.classList.toggle('hidden', !searchQuery);
+          renderLogsList();
+        });
+        clearSearchBtn.addEventListener('click', () => {
+          searchInput.value = '';
+          searchQuery = '';
+          clearSearchBtn.classList.add('hidden');
+          renderLogsList();
+        });
+
+        document.querySelectorAll('.filter-pill').forEach(pill => {
+          pill.addEventListener('click', () => {
+            activeFilter = pill.dataset.filter;
+            document.querySelectorAll('.filter-pill').forEach(p => {
+              p.className = p.dataset.filter === activeFilter
+                ? 'filter-pill btn-tactile min-h-[44px] shrink-0 px-4 py-2.5 rounded-xl text-xs font-extrabold border-2 transition bg-amber-500 text-slate-950 border-amber-500'
+                : 'filter-pill btn-tactile min-h-[44px] shrink-0 px-4 py-2.5 rounded-xl text-xs font-bold border-2 transition bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700';
+            });
+            renderLogsList();
+          });
+        });
+
+        // Card Click -> Detail Modal
+        logsListContainer.addEventListener('click', (e) => {
+          const card = e.target.closest('.log-card');
+          if (card && card.dataset.logId) {
+            openDetailModal(card.dataset.logId);
+          }
+        });
+
+        // Detail Sheet Header Buttons
+        document.getElementById('close-detail-btn').addEventListener('click', closeDetailModal);
+        document.getElementById('detail-edit-btn').addEventListener('click', () => {
+          if (!currentDetailId) return;
+          const target = wellLogs.find(l => l.id === currentDetailId);
+          if (target) openFormModal(target);
+        });
+        document.getElementById('detail-delete-btn').addEventListener('click', () => {
+          if (!currentDetailId) return;
+          const target = wellLogs.find(l => l.id === currentDetailId);
+          if (!target) return;
+
+          openConfirmDialog(
+            'Delete Well Log?',
+            `Permanently delete "${target.ownerName}" (${target.completedDepth ?? target.boreholeDepth} ft) from this device?`,
+            () => {
+              wellLogs = wellLogs.filter(l => l.id !== currentDetailId);
+              saveLogs();
+              closeDetailModal();
+              renderAll();
+              showToast('Well log deleted.', 'success');
+            }
+          );
+        });
+
+        // Export & Backup
+        document.getElementById('export-csv-btn').addEventListener('click', exportAllCsv);
+        document.getElementById('backup-json-btn').addEventListener('click', exportJsonBackup);
+        document.getElementById('restore-json-input').addEventListener('change', handleJsonRestore);
+      }
+
+      function triggerFileDownload(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        const colors = type === 'error'
+          ? 'bg-red-950/95 border-red-500 text-red-100'
+          : 'bg-slate-900/95 border-amber-500 text-white';
+
+        toast.className = `pointer-events-auto px-4 py-3 rounded-xl border-2 shadow-2xl text-xs sm:text-sm font-bold flex items-center justify-between gap-3 transition-all duration-300 ${colors}`;
+        toast.innerHTML = `<span>${escapeHtml(message)}</span><span class="text-xs opacity-70">OK</span>`;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(-8px)';
+          setTimeout(() => toast.remove(), 300);
+        }, 3200);
+      }
+
+      function openConfirmDialog(title, message, onConfirm) {
+        const modal = document.getElementById('confirm-modal');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+
+        const okBtn = document.getElementById('confirm-ok-btn');
+        const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+        const cleanup = () => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          okBtn.onclick = null;
+          cancelBtn.onclick = null;
+        };
+
+        cancelBtn.onclick = cleanup;
+        okBtn.onclick = () => {
+          cleanup();
+          onConfirm();
+        };
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function parseFloatOrNull(val) {
+        const num = parseFloat(val);
+        return isNaN(num) ? null : num;
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
